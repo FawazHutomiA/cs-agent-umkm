@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: cs-agent-umkm
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false # diisi di dashboard Render, tidak disimpan di Git
+      - key: COOKIE_SECURE
+        value: "1"

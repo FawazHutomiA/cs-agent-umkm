@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kopi Kita CS</title>
+<style>
+  :root { --latar: #f4f1ec; --kartu: #fff; --teks: #1f1b16; --redup: #6b6259; --aksen: #6f4528; }
+  @media (prefers-color-scheme: dark) {
+    :root { --latar: #171412; --kartu: #24201d; --teks: #f0ebe4; --redup: #a89d92; --aksen: #c08a63; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--latar); color: var(--teks); font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 640px; height: 100dvh; margin: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  h1 { font-size: 1.2rem; margin: 0; }
+  small { color: var(--redup); }
+  #log { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+  .pesan { max-width: 85%; padding: 8px 12px; border-radius: 14px; background: var(--kartu); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .saya { align-self: flex-end; background: var(--aksen); color: var(--latar); }
+  details { font-size: .8rem; color: var(--redup); }
+  pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 4px 0; }
+  form { display: flex; gap: 8px; }
+  input { flex: 1; min-width: 0; padding: 10px; border: 1px solid var(--redup); border-radius: 10px; background: var(--kartu); color: inherit; font: inherit; }
+  button { padding: 10px 16px; border: 0; border-radius: 10px; background: var(--aksen); color: var(--latar); font: inherit; cursor: pointer; }
+  button:disabled { opacity: .5; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Kopi Kita · CS Agent</h1>
+    <button type="button" id="baru">Chat baru</button>
+  </header>
+  <small>Demo portofolio. Jangan masukkan data pribadi: isi chat diproses Gemini API dan dapat ditinjau. Untuk usia 18 tahun ke atas.</small>
+  <div id="log" aria-live="polite"></div>
+  <form id="form">
+    <input id="teks" maxlength="500" placeholder="Contoh: harga kopi susu berapa?" autocomplete="off" required>
+    <button id="kirim">Kirim</button>
+  </form>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id);
+
+  function tampil(isi, kelas = "") {
+    const el = document.createElement("div");
+    el.className = "pesan " + kelas;
+    el.textContent = isi;
+    $("log").append(el);
+    el.scrollIntoView({ block: "end" });
+    return el;
+  }
+
+  function tampilJejak(jejak) {
+    if (!jejak.length) return;
+    const d = document.createElement("details");
+    const judul = document.createElement("summary");
+    judul.textContent = "Tool dipakai: " + jejak.map((j) => j.tool).join(", ");
+    const isi = document.createElement("pre");
+    isi.textContent = JSON.stringify(jejak, null, 2);
+    d.append(judul, isi);
+    $("log").append(d);
+  }
+
+  $("form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const teks = $("teks").value.trim();
+    if (!teks) return;
+    tampil(teks, "saya");
+    $("teks").value = "";
+    $("kirim").disabled = $("baru").disabled = true;
+    const tunggu = tampil("Mengetik…");
+    try {
+      const r = await fetch("/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ teks }),
+      });
+      const data = await r.json();
+      if (!r.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Permintaan ditolak.");
+      tunggu.remove();
+      tampilJejak(data.jejak);
+      tampil(data.balasan);
+    } catch (err) {
+      tunggu.textContent = "Gagal: " + err.message;
+    } finally {
+      $("kirim").disabled = $("baru").disabled = false;
+      $("teks").focus();
+    }
+  });
+
+  $("baru").addEventListener("click", async () => {
+    await fetch("/reset", { method: "POST" });
+    $("log").replaceChildren();
+  });
+</script>
+</body>
+</html>
