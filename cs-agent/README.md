@@ -67,7 +67,7 @@ Kode: `web.py` (server), `web_chat.py` (logika), `web.html` (tampilan).
 
 ## Deploy web chat ke Render (paket free)
 
-1. Push folder ini (sebagai root repository) ke GitHub. `.env` tidak boleh ikut.
+1. Push repository (root: folder cs-agent-umkm, berisi render.yaml) ke GitHub. `.env` tidak boleh ikut.
 2. Di https://dashboard.render.com pilih New > Blueprint, hubungkan repository.
 3. Isi `GEMINI_API_KEY` saat diminta, lalu deploy.
 
