@@ -65,7 +65,24 @@ Batas: 500 karakter per pesan, 20 pesan per jam per sesi, 200 pesan per hari unt
 Data web chat disimpan di `web.db`, terpisah dari WhatsApp. Stok dipakai bersama oleh semua pengunjung.
 Kode: `web.py` (server), `web_chat.py` (logika), `web.html` (tampilan).
 
-## Deploy web chat ke Render (paket free)
+## Deploy web chat ke Vercel dengan PostgreSQL (Neon)
+
+1. Push repository ke GitHub. `.env` tidak boleh ikut.
+2. Di Vercel impor repository, lalu set **Root Directory** ke `cs-agent`.
+3. Tambahkan environment variable `GEMINI_API_KEY`.
+4. Di tab Storage tambahkan Neon (paket Free) dan hubungkan ke project. Ini mengisi `DATABASE_URL`.
+5. Deploy ulang.
+
+Entry point diatur di `pyproject.toml` (`web:app`). Hanya web chat yang di-deploy.
+Paket Hobby Vercel ditujukan untuk pemakaian non-komersial; cek ketentuannya.
+
+Admin untuk database Neon: set `$env:CS_DATABASE_URL`, lalu
+`.\.venv\Scripts\python admin.py postgres`.
+
+Tes terhadap PostgreSQL asli: set `$env:CS_TEST_DATABASE_URL` (koneksi unpooled), lalu
+`.\.venv\Scripts\python -m unittest test_postgres -v`.
+
+## Alternatif: Render (paket free)
 
 1. Push repository (root: folder cs-agent-umkm, berisi render.yaml) ke GitHub. `.env` tidak boleh ikut.
 2. Di https://dashboard.render.com pilih New > Blueprint, hubungkan repository.
@@ -126,7 +143,7 @@ python -m unittest -v
 | `antrian.py` | Antrian, anti duplikat, batas pesan |
 | `llm.py` | Agent loop dan panggilan Gemini |
 | `toko.py` | Aturan pesanan dan tools |
-| `db.py` | Skema SQLite dan produk contoh |
+| `db.py` | Koneksi SQLite atau PostgreSQL, skema, produk contoh |
 | `agent.py` | Chat terminal |
 
 ## Batasan

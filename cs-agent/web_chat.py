@@ -3,6 +3,7 @@
 import logging
 import re
 import secrets
+from datetime import datetime, timedelta, timezone
 
 from llm import PESAN_GAGAL, jawab
 from toko import Toko
@@ -27,11 +28,18 @@ def sesi_valid(sesi: str | None) -> bool:
     return bool(sesi) and re.fullmatch(r"web:[A-Za-z0-9_-]{32}", sesi) is not None
 
 
+def _sejak(**selisih) -> str:
+    """Waktu UTC di masa lalu, formatnya sama dengan kolom `diterima`."""
+    return (datetime.now(timezone.utc) - timedelta(**selisih)).strftime("%Y-%m-%d %H:%M:%S")
+
+
 def _catat_pemakaian(conn, sesi: str, teks: str) -> None:
-    hitung = "SELECT COUNT(*) FROM kotak_masuk WHERE diterima > datetime('now', ?)"
-    if conn.execute(hitung, ("-1 day",)).fetchone()[0] >= MAKS_PER_HARI:
+    hitung = "SELECT COUNT(*) FROM kotak_masuk WHERE diterima > ?"
+    if conn.execute(hitung, (_sejak(days=1),)).fetchone()[0] >= MAKS_PER_HARI:
         raise Ditolak(429, "Kuota demo hari ini sudah habis. Coba lagi besok.")
-    per_sesi = conn.execute(hitung + " AND pelanggan = ?", ("-1 hour", sesi)).fetchone()[0]
+    per_sesi = conn.execute(
+        hitung + " AND pelanggan = ?", (_sejak(hours=1), sesi)
+    ).fetchone()[0]
     if per_sesi >= MAKS_PER_SESI_PER_JAM:
         raise Ditolak(429, "Terlalu banyak pesan. Coba lagi nanti.")
     with conn:

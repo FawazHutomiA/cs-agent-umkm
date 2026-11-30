@@ -17,10 +17,23 @@ HALAMAN = Path(__file__).with_name("web.html")
 kunci = threading.Lock()  # satu pesan diproses pada satu waktu (jalankan satu worker saja)
 
 
+def alamat_db() -> str:
+    """CS_DATABASE_URL, atau DATABASE_URL khusus di Vercel, selain itu file SQLite.
+
+    DATABASE_URL di komputer lokal diabaikan agar database proyek lain tidak terpakai.
+    """
+    url = os.getenv("CS_DATABASE_URL")
+    if not url and os.getenv("VERCEL"):
+        url = os.getenv("DATABASE_URL")
+    return url or os.getenv("WEB_DB_PATH", "web.db")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     if not (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")):
-        raise RuntimeError("GEMINI_API_KEY belum diisi di .env")
+        raise RuntimeError("GEMINI_API_KEY belum diisi")
+    if os.getenv("VERCEL") and not alamat_db().startswith("postgres"):
+        raise RuntimeError("Di Vercel, DATABASE_URL (PostgreSQL) wajib diisi")
     app.state.client = buat_client()
     yield
 
@@ -47,10 +60,11 @@ def chat(pesan: Pesan, response: Response, sesi: str | None = Cookie(default=Non
             httponly=True,
             samesite="lax",
             max_age=86400,
-            secure=os.getenv("COOKIE_SECURE") == "1",  # aktifkan saat diakses lewat HTTPS
+            # aktif saat diakses lewat HTTPS
+            secure=bool(os.getenv("VERCEL")) or os.getenv("COOKIE_SECURE") == "1",
         )
     with kunci:
-        conn = buka(os.getenv("WEB_DB_PATH", "web.db"))
+        conn = buka(alamat_db())
         try:
             return web_chat.balas(conn, app.state.client, sesi, pesan.teks)
         except web_chat.Ditolak as e:

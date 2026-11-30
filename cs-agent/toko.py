@@ -1,4 +1,4 @@
-"""Logika toko di atas SQLite. Tidak bergantung pada penyedia LLM mana pun."""
+"""Logika toko di atas database. Tidak bergantung pada penyedia LLM mana pun."""
 
 import json
 import re
@@ -17,7 +17,9 @@ class Toko:
         self.conn = conn or buka()
         self.pelanggan = pelanggan
         with self.conn:
-            self.conn.execute("INSERT OR IGNORE INTO pelanggan (id) VALUES (?)", (pelanggan,))
+            self.conn.execute(
+                "INSERT INTO pelanggan (id) VALUES (?) ON CONFLICT (id) DO NOTHING", (pelanggan,)
+            )
 
     def _kolom(self, kolom: str):
         sql = f"SELECT {kolom} FROM pelanggan WHERE id = ?"  # nama kolom dari kode, bukan input
@@ -68,11 +70,11 @@ class Toko:
 
     def cari_produk(self, kata_kunci: str) -> dict:
         """Cari berdasarkan potongan nama. Kata kunci kosong menampilkan semua produk."""
-        baris = self.conn.execute(
-            "SELECT nama, harga, stok FROM produk WHERE ? = '' OR instr(nama, ?) > 0 ORDER BY nama",
-            (kata_kunci.strip().lower(),) * 2,
-        )
-        return {"produk": [{"nama": n, "harga": h, "stok": s} for n, h, s in baris]}
+        kunci = kata_kunci.strip().lower()
+        baris = self.conn.execute("SELECT nama, harga, stok FROM produk ORDER BY nama")
+        return {
+            "produk": [{"nama": n, "harga": h, "stok": s} for n, h, s in baris if kunci in n]
+        }
 
     def cek_status_pesanan(self) -> dict:
         """Hanya pesanan milik pelanggan ini; tidak menerima ID dari model."""
@@ -105,9 +107,9 @@ class Toko:
                 )
                 return {"status": "sudah tercatat, catatan ditambahkan", "nomor": ada[0]}
             nomor = self.conn.execute(
-                "INSERT INTO eskalasi (pelanggan, alasan) VALUES (?, ?)",
+                "INSERT INTO eskalasi (pelanggan, alasan) VALUES (?, ?) RETURNING id",
                 (self.pelanggan, alasan),
-            ).lastrowid
+            ).fetchall()[0][0]
         return {"status": "tercatat untuk admin", "nomor": nomor}
 
     def siapkan_pesanan(self, nama: str, jumlah: int) -> dict:
@@ -137,17 +139,24 @@ class Toko:
             return {"error": "Pelanggan belum setuju. Tanyakan dan minta balasan 'ya'."}
 
         with self.conn:  # stok, pesanan, dan draf berubah dalam satu transaksi
+            # Draf diklaim dulu agar dua permintaan bersamaan tidak membuat pesanan ganda.
+            klaim = self.conn.execute(
+                "UPDATE pelanggan SET draf = NULL WHERE id = ? AND draf = ?",
+                (self.pelanggan, mentah),
+            )
+            if klaim.rowcount == 0:
+                return {"error": "Draf sudah diproses"}
             kurangi = self.conn.execute(
                 "UPDATE produk SET stok = stok - ? WHERE nama = ? AND stok >= ?",
                 (draf["jumlah"], draf["nama"], draf["jumlah"]),
             )
-            self._set_draf(None)
             if kurangi.rowcount == 0:
                 return {"error": "Stok sudah berubah dan tidak cukup"}
             nomor = self.conn.execute(
-                "INSERT INTO pesanan (pelanggan, nama, jumlah, total) VALUES (?, ?, ?, ?)",
+                "INSERT INTO pesanan (pelanggan, nama, jumlah, total) VALUES (?, ?, ?, ?) "
+                "RETURNING id",
                 (self.pelanggan, draf["nama"], draf["jumlah"], draf["total"]),
-            ).lastrowid
+            ).fetchall()[0][0]
         return {
             "status": "pesanan dibuat",
             "id": f"ORD-{nomor:03d}",
