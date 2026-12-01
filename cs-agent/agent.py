@@ -15,7 +15,7 @@ def main() -> None:
         pass
     if not (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")):
         sys.exit("GEMINI_API_KEY belum diset. Lihat README.md.")
-    from llm import buat_client, jawab  # setelah .env dibaca agar GEMINI_MODEL berlaku
+    from llm import buat_client, jawab
 
     client, toko, riwayat = buat_client(), Toko(), []
     print("Chat dimulai. Gunakan data dummy saja. Ketik 'keluar' untuk berhenti.")

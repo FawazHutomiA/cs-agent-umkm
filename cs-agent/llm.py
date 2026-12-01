@@ -1,10 +1,9 @@
 """Satu-satunya file yang bergantung pada penyedia LLM (Gemini Interactions API)."""
 
 import json
-import os
 from pathlib import Path
 
-MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+MODEL = "gemini-3.8-flash"
 MAKS_LANGKAH = 6
 PESAN_GAGAL = "Maaf, saya belum bisa memproses itu. Coba lagi sebentar lagi ya."
 
@@ -36,7 +35,7 @@ def jawab(client, toko, riwayat: list, teks: str, jejak: list | None = None) -> 
 
     for _ in range(MAKS_LANGKAH):
         interaksi = client.interactions.create(
-            model=os.getenv("GEMINI_MODEL", MODEL),
+            model=MODEL,
             system_instruction=SYSTEM,
             input=sementara,
             tools=DEKLARASI_TOOLS,
