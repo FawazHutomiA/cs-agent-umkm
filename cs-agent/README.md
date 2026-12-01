@@ -141,7 +141,7 @@ python -m unittest -v
 | `app.py` | Endpoint webhook dan worker |
 | `wa.py` | Signature, baca payload, kirim pesan |
 | `antrian.py` | Antrian, anti duplikat, batas pesan |
-| `llm.py` | Agent loop dan panggilan Gemini (model `gemini-3.8-flash`) |
+| `llm.py` | Agent loop dan panggilan Gemini (model `gemini-3.5-flash-lite`) |
 | `toko.py` | Aturan pesanan dan tools |
 | `db.py` | Koneksi SQLite atau PostgreSQL, skema, produk contoh |
 | `agent.py` | Chat terminal |

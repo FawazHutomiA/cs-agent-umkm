@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-MODEL = "gemini-3.8-flash"
+MODEL = "gemini-3.5-flash-lite"
 MAKS_LANGKAH = 6
 PESAN_GAGAL = "Maaf, saya belum bisa memproses itu. Coba lagi sebentar lagi ya."
 
