@@ -1,8 +1,0 @@
-.env
-.env.*
-.venv/
-.git/
-__pycache__/
-*.db
-*.db-wal
-*.db-shm

@@ -1,0 +1,36 @@
+@import "tailwindcss";
+
+/* Warna kedai kopi: krem hangat, cokelat espresso sebagai aksen. Mengikuti mode gelap sistem. */
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-latar: #f4f1ec;
+  --color-kartu: #ffffff;
+  --color-teks: #1f1b16;
+  --color-redup: #6b6259;
+  --color-garis: #e4ddd3;
+  --color-aksen: #6f4528;
+  --color-aksen-tua: #573519;
+  --color-di-aksen: #f4f1ec;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-latar: #171412;
+    --color-kartu: #24201d;
+    --color-teks: #f0ebe4;
+    --color-redup: #a89d92;
+    --color-garis: #3a332d;
+    --color-aksen: #c08a63;
+    --color-aksen-tua: #d39e78;
+    --color-di-aksen: #171412;
+  }
+}
+
+:root {
+  color-scheme: light dark;
+}
+
+body {
+  background: var(--color-latar);
+  color: var(--color-teks);
+}

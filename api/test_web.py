@@ -13,9 +13,9 @@ from test_agent import ClientPalsu, panggil, teks
 try:
     from fastapi.testclient import TestClient
 
-    import web
+    import main
 except (ImportError, RuntimeError):
-    web = None
+    main = None
 
 
 class TesWebChat(unittest.TestCase):
@@ -54,20 +54,20 @@ class TesWebChat(unittest.TestCase):
             self.assertFalse(web_chat.sesi_valid(palsu))
 
 
-@unittest.skipUnless(web, "FastAPI atau httpx belum terpasang")
+@unittest.skipUnless(main, "FastAPI atau httpx belum terpasang")
 class TesHttp(unittest.TestCase):
     def test_alur_http(self):
         palsu = ClientPalsu(teks("Halo!"))
         with tempfile.TemporaryDirectory() as folder:
             env = {"WEB_DB_PATH": os.path.join(folder, "w.db"), "GEMINI_API_KEY": "palsu"}
-            with mock.patch.dict(os.environ, env), mock.patch.object(web, "buat_client", lambda: palsu):
-                with TestClient(web.app) as http:
-                    self.assertIn("Kopi Kita", http.get("/").text)
-                    r = http.post("/chat", json={"teks": "halo"})
+            with mock.patch.dict(os.environ, env), mock.patch.object(main, "buat_client", lambda: palsu):
+                with TestClient(main.app) as http:
+                    self.assertEqual(http.get("/api/health").json(), {"ok": True})
+                    r = http.post("/api/chat", json={"teks": "halo"})
                     self.assertEqual(r.json()["balasan"], "Halo!")
                     self.assertIn("HttpOnly", r.headers["set-cookie"])
-                    self.assertEqual(http.post("/chat", json={"teks": " "}).status_code, 400)
-                    self.assertEqual(http.post("/reset").status_code, 200)
+                    self.assertEqual(http.post("/api/chat", json={"teks": " "}).status_code, 400)
+                    self.assertEqual(http.post("/api/reset").status_code, 200)
 
 
 if __name__ == "__main__":

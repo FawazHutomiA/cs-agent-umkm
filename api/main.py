@@ -1,19 +1,20 @@
-"""Server web chat. Jalankan: python -m uvicorn web:app --env-file .env --port 8001"""
+"""API web chat untuk frontend Next.js (folder web/).
+
+Jalankan: python -m uvicorn main:app --env-file .env --port 8001   (satu worker saja)
+Semua endpoint di bawah /api; frontend meneruskan /api/* ke sini sehingga cookie satu origin.
+"""
 
 import os
 import threading
 from contextlib import asynccontextmanager
-from pathlib import Path
 
 from fastapi import Cookie, FastAPI, HTTPException, Response
-from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 import web_chat
 from db import buka
 from llm import buat_client
 
-HALAMAN = Path(__file__).with_name("web.html")
 kunci = threading.Lock()  # satu pesan diproses pada satu waktu (jalankan satu worker saja)
 
 
@@ -45,12 +46,12 @@ class Pesan(BaseModel):
     teks: str
 
 
-@app.get("/")
-def halaman():
-    return FileResponse(HALAMAN)
+@app.get("/api/health")
+def health():
+    return {"ok": True}
 
 
-@app.post("/chat")
+@app.post("/api/chat")
 def chat(pesan: Pesan, response: Response, sesi: str | None = Cookie(default=None)):
     if not web_chat.sesi_valid(sesi):
         sesi = web_chat.sesi_baru()
@@ -73,7 +74,7 @@ def chat(pesan: Pesan, response: Response, sesi: str | None = Cookie(default=Non
             conn.close()
 
 
-@app.post("/reset")
+@app.post("/api/reset")
 def reset(response: Response):
     response.delete_cookie("sesi")
     return {"ok": True}

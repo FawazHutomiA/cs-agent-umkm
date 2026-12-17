@@ -1,6 +1,6 @@
 """Server webhook WhatsApp.
 
-Jalankan: python -m uvicorn app:app --env-file .env --port 8000   (satu worker saja)
+Jalankan: python -m uvicorn webhook:app --env-file .env --port 8000   (satu worker saja)
 """
 
 import hmac

@@ -50,7 +50,7 @@ def _catat_pemakaian(conn, sesi: str, teks: str) -> None:
 
 
 def balas(conn, client, sesi: str, teks: str) -> dict:
-    """Pemanggil wajib menjalankan fungsi ini bergantian (lihat kunci di web.py)."""
+    """Pemanggil wajib menjalankan fungsi ini bergantian (lihat kunci di main.py)."""
     teks = teks.strip()
     if not teks or len(teks) > MAKS_PANJANG:
         raise Ditolak(400, f"Pesan harus 1 sampai {MAKS_PANJANG} karakter.")
