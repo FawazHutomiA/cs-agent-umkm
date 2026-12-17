@@ -5,10 +5,14 @@ import DaftarMenu from "@/components/DaftarMenu";
 import DetailMenu from "@/components/DetailMenu";
 import Gelembung from "@/components/Gelembung";
 import JejakTool from "@/components/JejakTool";
+import Pembayaran from "@/components/Pembayaran";
+import PesananSaya from "@/components/PesananSaya";
 import PilihMeja from "@/components/PilihMeja";
+import Struk from "@/components/Struk";
 import { api } from "@/lib/api";
-import type { BalasanChat, HasilPilihMeja, InfoMeja, Jejak, Pesan, Produk } from "@/lib/types";
-import { judul } from "@/lib/visual-menu";
+import { AKTIF } from "@/lib/status";
+import type { BalasanChat, HasilPilihMeja, InfoMeja, InfoPesanan, Jejak, Pesan, Produk } from "@/lib/types";
+import { judul, rupiah } from "@/lib/visual-menu";
 
 const MAKS_PANJANG = 500; // sama dengan web_chat.MAKS_PANJANG di backend
 const CONTOH = ["Rekomendasi kopi yang tidak pahit?", "Ada makanan apa?", "Saya di meja 3"];
@@ -38,7 +42,11 @@ export default function Beranda() {
   const [menu, setMenu] = useState<Produk[] | null>(null);
   const [menuGagal, setMenuGagal] = useState(false);
   const [detail, setDetail] = useState<Produk | null>(null);
-  const [tab, setTab] = useState<"menu" | "chat">("menu"); // hanya berpengaruh di layar kecil
+  // Di HP ketiganya tab; di desktop menu selalu tampil dan kolom kanan memilih chat atau pesanan.
+  const [tab, setTab] = useState<"menu" | "chat" | "pesanan">("menu");
+  const [info, setInfo] = useState<InfoPesanan | null>(null);
+  const [bayarBuka, setBayarBuka] = useState(false);
+  const [strukKode, setStrukKode] = useState<string | null>(null);
   const akhir = useRef<HTMLDivElement>(null);
   const kolom = useRef<HTMLInputElement>(null);
 
@@ -51,7 +59,23 @@ export default function Beranda() {
       .catch(() => setMenuGagal(true));
   }, []);
 
+  const muatPesanan = useCallback(() => {
+    api<InfoPesanan>("/api/pesanan")
+      .then(setInfo)
+      .catch(() => {}); // dicoba lagi pada pembaruan berikutnya
+  }, []);
+
+  // Perbarui status berkala selama ada pesanan yang masih berjalan atau pembayaran yang ditunggu.
+  const berjalan =
+    !!info?.pembayaran || !!info?.pesanan.some((p) => AKTIF.has(p.status) && p.status !== "menunggu pembayaran");
   useEffect(() => {
+    if (!berjalan && !bayarBuka) return;
+    const t = setInterval(muatPesanan, 4000);
+    return () => clearInterval(t);
+  }, [berjalan, bayarBuka, muatPesanan]);
+
+  useEffect(() => {
+    muatPesanan();
     muatMenu();
     api<InfoMeja>("/api/meja")
       .then((d) => {
@@ -59,7 +83,7 @@ export default function Beranda() {
         setJumlahMeja(d.jumlah_meja);
       })
       .catch(() => {}); // meja tetap bisa dipilih; error tampil saat memilih
-  }, [muatMenu]);
+  }, [muatMenu, muatPesanan]);
 
   useEffect(() => {
     akhir.current?.scrollIntoView({ block: "end" });
@@ -81,6 +105,7 @@ export default function Beranda() {
       if (mejaBaru !== null) setMeja(mejaBaru);
       if (pesananTanpaMeja && mejaBaru === null) setPanelMeja(true);
       if (pesananDibuat) muatMenu(); // stok berkurang
+      if (data.jejak.length) muatPesanan();
     } catch (e) {
       sistem(`Gagal: ${(e as Error).message}`);
     } finally {
@@ -95,6 +120,7 @@ export default function Beranda() {
       const d = await api<HasilPilihMeja>("/api/meja", "POST", { nomor });
       setMeja(d.meja);
       setPanelMeja(false);
+      muatPesanan();
       const dipindah = d.pesanan_aktif_dipindah;
       sistem(
         dipindah > 0
@@ -109,11 +135,26 @@ export default function Beranda() {
   }
 
   async function chatBaru() {
-    await api("/api/reset", "POST").catch(() => {}); // sesi lama tetap tidak dipakai lagi di layar
+    await api("/api/reset", "POST").catch(() => {}); // pesanan, meja, dan struk tetap tersimpan
     setPesan([]);
-    setMeja(null);
     setPanelMeja(false);
+    setTab("chat");
     kolom.current?.focus();
+  }
+
+  async function batal(id: string) {
+    if (!window.confirm(`Batalkan pesanan ${id}?`)) return;
+    setSibuk(true);
+    try {
+      await api(`/api/pesanan/${parseInt(id.replace("ORD-", ""), 10)}/batal`, "POST");
+      sistem(`Pesanan ${id} dibatalkan.`);
+    } catch (e) {
+      sistem(`Gagal membatalkan: ${(e as Error).message}`);
+    } finally {
+      setSibuk(false);
+      muatPesanan();
+      muatMenu(); // stok dikembalikan
+    }
   }
 
   function onSubmit(e: FormEvent) {
@@ -123,6 +164,10 @@ export default function Beranda() {
 
   const tabKelas = (aktif: boolean) =>
     `flex-1 rounded-lg py-1.5 text-sm font-medium ${aktif ? "bg-kartu shadow-sm" : "text-redup"}`;
+  const kanan = tab === "pesanan" ? "pesanan" : "chat";
+  const jumlahAktif = info?.pesanan.filter((p) => AKTIF.has(p.status)).length ?? 0;
+  const labelPesanan = `Pesanan${jumlahAktif ? ` (${jumlahAktif})` : ""}`;
+  const tagihan = info?.tagihan.jumlah ? info.tagihan : null;
 
   return (
     <main className="mx-auto flex h-dvh max-w-6xl flex-col gap-3 p-4">
@@ -169,7 +214,10 @@ export default function Beranda() {
           Menu
         </button>
         <button role="tab" aria-selected={tab === "chat"} onClick={() => setTab("chat")} className={tabKelas(tab === "chat")}>
-          Chat{pesan.length > 0 ? ` (${pesan.filter((p) => p.dari !== "sistem").length})` : ""}
+          Chat
+        </button>
+        <button role="tab" aria-selected={tab === "pesanan"} onClick={() => setTab("pesanan")} className={tabKelas(tab === "pesanan")}>
+          {labelPesanan}
         </button>
       </div>
 
@@ -178,7 +226,16 @@ export default function Beranda() {
           <DaftarMenu produk={menu} gagal={menuGagal} onBuka={setDetail} />
         </div>
 
-        <div className={`${tab === "chat" ? "flex" : "hidden"} min-h-0 flex-col gap-3 lg:flex lg:border-l lg:border-garis lg:pl-5`}>
+        <div className={`${tab !== "menu" ? "flex" : "hidden"} min-h-0 flex-col gap-3 lg:flex lg:border-l lg:border-garis lg:pl-5`}>
+          <div className="hidden gap-1 rounded-xl bg-garis/60 p-1 lg:flex" role="tablist">
+            <button role="tab" aria-selected={kanan === "chat"} onClick={() => setTab("chat")} className={tabKelas(kanan === "chat")}>
+              Chat
+            </button>
+            <button role="tab" aria-selected={kanan === "pesanan"} onClick={() => setTab("pesanan")} className={tabKelas(kanan === "pesanan")}>
+              {labelPesanan}
+            </button>
+          </div>
+
           {panelMeja && (
             <PilihMeja
               jumlah={jumlahMeja}
@@ -189,7 +246,23 @@ export default function Beranda() {
             />
           )}
 
-          <div className="flex flex-1 flex-col gap-2 overflow-y-auto" aria-live="polite">
+          {kanan === "pesanan" && (
+            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+              {info ? (
+                <PesananSaya
+                  info={info}
+                  sibuk={sibuk}
+                  onBayar={() => setBayarBuka(true)}
+                  onBatal={batal}
+                  onStruk={setStrukKode}
+                />
+              ) : (
+                <p className="m-auto text-sm text-redup">Memuat pesanan…</p>
+              )}
+            </div>
+          )}
+
+          <div className={`${kanan === "chat" ? "flex" : "hidden"} flex-1 flex-col gap-2 overflow-y-auto`} aria-live="polite">
             {pesan.length === 0 && !panelMeja && (
               <div className="m-auto flex flex-col items-center gap-3 text-center text-redup">
                 <p>
@@ -230,7 +303,24 @@ export default function Beranda() {
             <div ref={akhir} />
           </div>
 
-          <form onSubmit={onSubmit} className="flex gap-2">
+          {tagihan && kanan === "chat" && (
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-aksen/50 bg-kartu px-3 py-2">
+              <span className="text-sm">
+                Tagihan <strong>{rupiah(tagihan.total)}</strong>
+                <span className="text-redup"> · {tagihan.jumlah} pesanan</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setBayarBuka(true)}
+                disabled={sibuk}
+                className="rounded-lg bg-aksen px-3 py-1.5 text-sm font-semibold text-di-aksen hover:bg-aksen-tua disabled:opacity-50"
+              >
+                Bayar
+              </button>
+            </div>
+          )}
+
+          <form onSubmit={onSubmit} className={`${kanan === "chat" ? "flex" : "hidden"} gap-2`}>
             <input
               ref={kolom}
               value={teks}
@@ -250,6 +340,28 @@ export default function Beranda() {
           </form>
         </div>
       </div>
+
+      {bayarBuka && info && (
+        <Pembayaran
+          info={info}
+          meja={meja}
+          onTutup={() => {
+            setBayarBuka(false);
+            muatPesanan();
+          }}
+          onPilihMeja={() => {
+            setTab("chat");
+            setPanelMeja(true);
+          }}
+          onBerubah={muatPesanan}
+          onStruk={(kode) => {
+            setTab("pesanan");
+            setStrukKode(kode);
+          }}
+        />
+      )}
+
+      {strukKode && <Struk url={`/api/struk/${strukKode}`} onTutup={() => setStrukKode(null)} />}
 
       {detail && (
         <DetailMenu

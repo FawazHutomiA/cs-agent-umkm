@@ -3,13 +3,17 @@
 import json
 import re
 
-from db import buka
+from db import buka, waktu
 
 SETUJU = {"ya", "iya", "yes", "ok", "oke", "okay", "betul", "benar", "setuju", "lanjut", "jadi", "gas"}
 BATAL = {"tidak", "nggak", "enggak", "gak", "ga", "jangan", "batal", "bukan", "belum"}
 MAKS_GILIRAN_RIWAYAT = 10
 JUMLAH_MEJA = 12  # meja bernomor 1 sampai JUMLAH_MEJA
-STATUS_AKTIF = ("diterima", "diproses", "siap")  # pesanan yang belum selesai atau dibatalkan
+# Alur status pesanan. "diterima" hanya ada di pesanan lama (sebelum ada pembayaran).
+MENUNGGU_BAYAR = "menunggu pembayaran"
+ALUR_STATUS = (MENUNGGU_BAYAR, "dibayar", "diproses", "siap", "selesai")
+STATUS_AKTIF = (MENUNGGU_BAYAR, "dibayar", "diterima", "diproses", "siap")  # belum selesai/dibatalkan
+CARA_BAYAR = "Bayar lewat tombol Bayar di layar (QRIS) atau tunai di kasir dengan kode pembayaran."
 
 
 class Toko:
@@ -117,6 +121,8 @@ class Toko:
         )
         return {
             "meja_dipilih": self.meja(),
+            "cara_bayar": CARA_BAYAR,
+            "alur_status": list(ALUR_STATUS),
             "pesanan": [
                 {"id": f"ORD-{i:03d}", "nama": n, "jumlah": j, "total": t, "status": s, "meja": m}
                 for i, n, j, t, s, m in baris
@@ -187,17 +193,19 @@ class Toko:
                 return {"error": "Stok sudah berubah dan tidak cukup"}
             meja = self.meja()
             nomor = self.conn.execute(
-                "INSERT INTO pesanan (pelanggan, nama, jumlah, total, meja) VALUES (?, ?, ?, ?, ?) "
-                "RETURNING id",
-                (self.pelanggan, draf["nama"], draf["jumlah"], draf["total"], meja),
+                "INSERT INTO pesanan (pelanggan, nama, jumlah, total, meja, status, status_diubah) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id",
+                (self.pelanggan, draf["nama"], draf["jumlah"], draf["total"], meja, MENUNGGU_BAYAR, waktu()),
             ).fetchall()[0][0]
         hasil = {
             "status": "pesanan dibuat",
+            "status_pesanan": MENUNGGU_BAYAR,
             "id": f"ORD-{nomor:03d}",
             "nama": draf["nama"],
             "jumlah": draf["jumlah"],
             "total": draf["total"],
             "meja": meja,
+            "pembayaran": CARA_BAYAR,
         }
         if meja is None:
             hasil["catatan"] = "Meja belum dipilih. Minta pelanggan memilih nomor meja."

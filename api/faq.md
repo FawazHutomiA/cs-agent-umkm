@@ -1,5 +1,6 @@
 - Jam buka: setiap hari 08.00 sampai 21.00 WIB.
 - Alamat: Jalan Contoh No. 1 (alamat dummy).
-- Pembayaran: tunai atau QRIS di kasir.
+- Pembayaran: setelah pesanan dikonfirmasi, bayar lewat tombol Bayar dengan QRIS, atau tunai di kasir dengan menyebutkan kode pembayaran. Beberapa pesanan bisa dibayar sekaligus. Struk tersedia setelah lunas.
+- Status pesanan: menunggu pembayaran, dibayar, diproses (sedang dibuat), siap, lalu selesai saat sudah diantar ke meja.
 - Penyajian: pesanan diantar ke meja sesuai nomor meja (meja 1 sampai 12). Belum ada layanan antar ke luar toko.
-- Pembatalan atau pengembalian uang: diputuskan admin.
+- Pembatalan: pesanan yang belum dibayar bisa dibatalkan sendiri lewat tombol Batalkan. Pesanan yang sudah dibayar dan pengembalian uang diputuskan admin.

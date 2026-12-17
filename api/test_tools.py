@@ -37,7 +37,7 @@ class TesToolsBaru(unittest.TestCase):
 
     def test_status_hanya_milik_sendiri(self):
         self.pesan(self.toko)
-        self.assertEqual(self.toko.cek_status_pesanan()["pesanan"][0]["status"], "diterima")
+        self.assertEqual(self.toko.cek_status_pesanan()["pesanan"][0]["status"], "menunggu pembayaran")
         self.assertEqual(Toko(self.conn, "b").cek_status_pesanan()["pesanan"], [])
         self.assertTrue(admin.ubah_status(self.conn, 1, "siap"))
         self.assertEqual(self.toko.cek_status_pesanan()["pesanan"][0]["status"], "siap")

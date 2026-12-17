@@ -59,3 +59,10 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .uap path, .es rect, .tetes { animation: none; }
 }
+
+/* Saat mencetak struk, hanya struk yang tampil. */
+@media print {
+  body * { visibility: hidden; }
+  .struk-cetak, .struk-cetak * { visibility: visible; }
+  .struk-cetak { position: fixed; left: 0; top: 0; width: 80mm; box-shadow: none; }
+}

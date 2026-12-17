@@ -88,3 +88,9 @@ def menu(conn) -> dict:
     )
     kolom = ("nama", "harga", "stok", "kategori", "deskripsi")
     return {"produk": [dict(zip(kolom, b)) for b in baris]}
+
+
+def reset_percakapan(conn, sesi: str) -> None:
+    """Kosongkan riwayat chat dan draf pesanan; pesanan dan meja tidak tersentuh."""
+    with conn:
+        conn.execute("UPDATE pelanggan SET riwayat = '[]', draf = NULL WHERE id = ?", (sesi,))

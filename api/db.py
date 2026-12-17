@@ -5,6 +5,7 @@ SQL di proyek ini ditulis dengan placeholder "?". Antrian WhatsApp (antrian.py) 
 
 import os
 import sqlite3
+from datetime import datetime, timedelta, timezone
 
 SKEMA = """
 CREATE TABLE IF NOT EXISTS produk (
@@ -22,7 +23,27 @@ CREATE TABLE IF NOT EXISTS pesanan (
     total INTEGER NOT NULL,
     dibuat TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     status TEXT NOT NULL DEFAULT 'diterima',
-    meja INTEGER
+    meja INTEGER,
+    pembayaran_id INTEGER,
+    status_diubah TEXT
+);
+CREATE TABLE IF NOT EXISTS pembayaran (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kode TEXT NOT NULL UNIQUE,
+    pelanggan TEXT NOT NULL,
+    metode TEXT NOT NULL,
+    total INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'menunggu',
+    dibuat TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    lunas_pada TEXT
+);
+CREATE TABLE IF NOT EXISTS staf_sesi (
+    token_hash TEXT PRIMARY KEY,
+    dibuat TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS staf_gagal (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    waktu TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE TABLE IF NOT EXISTS eskalasi (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -81,6 +102,8 @@ KOLOM_BARU = [
     ("pesanan", "status", "TEXT NOT NULL DEFAULT 'diterima'"),
     ("pesanan", "meja", "INTEGER"),
     ("pelanggan", "meja", "INTEGER"),
+    ("pesanan", "pembayaran_id", "INTEGER"),
+    ("pesanan", "status_diubah", "TEXT"),
 ]
 
 
@@ -128,6 +151,11 @@ def siapkan_postgres(conn: Postgres) -> None:
         conn.execute("SELECT pg_advisory_xact_lock(74120)")  # cegah dua instance membuat tabel
         conn.execute(skema_postgres())
         conn.executemany(ISI_PRODUK, PRODUK_AWAL)
+
+
+def waktu(detik_lalu: float = 0) -> str:
+    """Waktu UTC (dikurangi `detik_lalu`), formatnya sama dengan kolom DEFAULT CURRENT_TIMESTAMP."""
+    return (datetime.now(timezone.utc) - timedelta(seconds=detik_lalu)).strftime("%Y-%m-%d %H:%M:%S")
 
 
 def alamat_db() -> str:

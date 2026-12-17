@@ -10,9 +10,10 @@ Database mengikuti DATABASE_URL (dari api/.env atau terminal), atau WEB_DB_PATH/
 import sys
 from pathlib import Path
 
-from db import alamat_db, buka
+from db import alamat_db, buka, waktu
+from toko import ALUR_STATUS
 
-STATUS_PESANAN = ("diterima", "diproses", "siap", "selesai", "dibatalkan")
+STATUS_PESANAN = (*ALUR_STATUS, "dibatalkan", "diterima")
 
 
 def tutup_eskalasi(conn, nomor: int) -> bool:
@@ -24,11 +25,16 @@ def tutup_eskalasi(conn, nomor: int) -> bool:
 
 
 def ubah_status(conn, nomor: int, status: str) -> bool:
-    """Hanya mengubah label status. Stok tidak dikembalikan saat dibatalkan."""
+    """Mengubah status apa saja tanpa aturan alur (alat darurat). Stok tidak dikembalikan.
+
+    Untuk pekerjaan sehari-hari pakai halaman /staf, yang mengikuti alur dan mengurus stok.
+    """
     if status not in STATUS_PESANAN:
         return False
     with conn:
-        k = conn.execute("UPDATE pesanan SET status = ? WHERE id = ?", (status, nomor))
+        k = conn.execute(
+            "UPDATE pesanan SET status = ?, status_diubah = ? WHERE id = ?", (status, waktu(), nomor)
+        )
     return k.rowcount == 1
 
 

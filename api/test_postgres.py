@@ -58,7 +58,7 @@ class TesPostgresAsli(unittest.TestCase):
         toko.catat_pesan_pelanggan("ya")
         self.assertEqual(toko.konfirmasi_pesanan()["id"], "ORD-001")
         self.assertEqual(toko.cek_produk("americano")["stok"], 6)
-        self.assertEqual(toko.cek_status_pesanan()["pesanan"][0]["status"], "diterima")
+        self.assertEqual(toko.cek_status_pesanan()["pesanan"][0]["status"], "menunggu pembayaran")
         self.assertEqual(toko.eskalasi_ke_admin("satu")["nomor"], 1)
         self.assertEqual(toko.eskalasi_ke_admin("dua")["nomor"], 1)
         self.assertIn("satu | dua", admin.ringkasan(self.conn))

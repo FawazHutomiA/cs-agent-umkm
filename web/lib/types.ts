@@ -23,3 +23,41 @@ export type Pesan =
   | { dari: "saya"; teks: string }
   | { dari: "cs"; teks: string; jejak: Jejak[] }
   | { dari: "sistem"; teks: string };
+
+export type PesananItem = {
+  id: string;
+  nama: string;
+  jumlah: number;
+  total: number;
+  status: string;
+  meja: number | null;
+  dibuat: string;
+  kode_bayar: string | null;
+};
+
+export type InfoPembayaran = {
+  kode: string;
+  metode: "qris" | "tunai";
+  total: number;
+  status: "menunggu" | "lunas";
+  qr?: string | null;
+};
+
+export type InfoPesanan = {
+  pesanan: PesananItem[];
+  tagihan: { total: number; jumlah: number };
+  pembayaran: InfoPembayaran | null;
+  alur: string[];
+  demo: boolean;
+};
+
+export type DataStruk = {
+  toko: string;
+  alamat: string;
+  kode: string;
+  metode: string;
+  total: number;
+  lunas_pada: string;
+  meja: number | null;
+  item: { id: string; nama: string; jumlah: number; harga: number; total: number }[];
+};

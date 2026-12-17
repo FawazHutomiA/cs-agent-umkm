@@ -78,6 +78,7 @@ class TesHttp(unittest.TestCase):
                     self.assertEqual(http.get("/api/meja").json()["meja"], 4)
                     self.assertEqual(http.post("/api/meja", json={"nomor": 99}).status_code, 400)
                     self.assertEqual(http.post("/api/reset").status_code, 200)
+                    self.assertEqual(http.get("/api/meja").json()["meja"], 4)  # sesi tetap
                     http.cookies.clear()
                     self.assertIsNone(http.get("/api/meja").json()["meja"])
 
