@@ -45,7 +45,7 @@ cd api && python3 -m venv .venv && .venv/bin/python -m pip install -r requiremen
 ```
 
 Isi `GEMINI_API_KEY`, `DATABASE_URL` (connection string Neon, sama dengan di Vercel), dan
-`STAF_PASSWORD` (untuk halaman staf) di `api/.env` lewat editor. Untuk web chat, variabel WhatsApp
+`STAFF_PASSWORD` (untuk halaman staf) di `api/.env` lewat editor. Untuk web chat, variabel WhatsApp
 boleh kosong.
 
 Frontend (sekali saja):
@@ -133,9 +133,9 @@ disimulasikan dari layar pelanggan. Agar hanya staf yang mengubah status, isi `D
 
 ### Halaman staf
 
-Buka `/staf` (misalnya http://localhost:3001/staf) dan masuk dengan `STAF_PASSWORD`. Isinya: pembayaran
+Buka `/staf` (misalnya http://localhost:3001/staf) dan masuk dengan `STAFF_PASSWORD`. Isinya: pembayaran
 tunai yang menunggu, papan pesanan per status dengan tombol maju satu langkah atau batalkan,
-pembayaran lunas terakhir beserta struknya, dan eskalasi terbuka. Jika `STAF_PASSWORD` kosong, login
+pembayaran lunas terakhir beserta struknya, dan eskalasi terbuka. Jika `STAFF_PASSWORD` kosong, login
 staf dimatikan. Login dikunci sementara setelah 10 kali salah dalam 15 menit; sesi berlaku 12 jam.
 
 ### Admin terminal
@@ -175,7 +175,7 @@ sebaiknya database terpisah) diisi.
 Backend dan frontend adalah dua project Vercel. Urutannya penting karena frontend butuh alamat backend.
 
 1. **Backend.** Import repository, set **Root Directory** `api`, isi `GEMINI_API_KEY` dan
-   `STAF_PASSWORD` (opsional `DEMO_OTOMATIS=0`). Di tab Storage
+   `STAFF_PASSWORD` (opsional `DEMO_OTOMATIS=0`). Di tab Storage
    tambahkan Neon (paket Free) dan hubungkan ke project; ini mengisi `DATABASE_URL`. Entry point
    diatur di `api/pyproject.toml` (`main:app`). Setelah deploy, `GET /api/health` harus membalas
    `{"ok": true}`.

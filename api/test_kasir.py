@@ -173,14 +173,14 @@ class TesLoginStaf(unittest.TestCase):
         self.conn = buka()
 
     def test_tanpa_password_dimatikan(self):
-        with mock.patch.dict(os.environ, {"STAF_PASSWORD": ""}):
+        with mock.patch.dict(os.environ, {"STAFF_PASSWORD": ""}):
             with self.assertRaises(kasir.Galat) as e:
                 kasir.masuk_staf(self.conn, "apa saja")
             self.assertEqual(e.exception.kode, 503)
             self.assertFalse(kasir.staf_valid(self.conn, "token"))
 
     def test_masuk_keluar_dan_batas_percobaan(self):
-        with mock.patch.dict(os.environ, {"STAF_PASSWORD": "rahasia-uji"}):
+        with mock.patch.dict(os.environ, {"STAFF_PASSWORD": "rahasia-uji"}):
             with self.assertRaises(kasir.Galat):
                 kasir.masuk_staf(self.conn, "salah")
             token = kasir.masuk_staf(self.conn, "rahasia-uji")
@@ -201,7 +201,7 @@ class TesHttpKasir(unittest.TestCase):
     def test_alur_bayar_dan_staf(self):
         with tempfile.TemporaryDirectory() as folder:
             env = {"WEB_DB_PATH": os.path.join(folder, "w.db"), "DATABASE_URL": "",
-                   "GEMINI_API_KEY": "palsu", "STAF_PASSWORD": "rahasia-uji"}
+                   "GEMINI_API_KEY": "palsu", "STAFF_PASSWORD": "rahasia-uji"}
             with mock.patch.dict(os.environ, env), mock.patch.object(main, "buat_client", ClientPalsu):
                 with TestClient(main.app) as http:
                     self.assertEqual(http.get("/api/pesanan").json()["pesanan"], [])

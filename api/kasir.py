@@ -243,10 +243,10 @@ def _hash(token: str) -> str:
 
 
 def masuk_staf(conn, password: str) -> str:
-    """Kembalikan token sesi baru jika password cocok dengan STAF_PASSWORD."""
-    benar = os.getenv("STAF_PASSWORD", "")
+    """Kembalikan token sesi baru jika password cocok dengan STAFF_PASSWORD."""
+    benar = os.getenv("STAFF_PASSWORD", "")
     if not benar:
-        raise Galat(503, "Login staf belum diaktifkan (STAF_PASSWORD belum diisi).")
+        raise Galat(503, "Login staf belum diaktifkan (STAFF_PASSWORD belum diisi).")
     gagal = conn.execute("SELECT COUNT(*) FROM staf_gagal WHERE waktu > ?", (waktu(900),)).fetchone()[0]
     if gagal >= MAKS_GAGAL_LOGIN:
         raise Galat(429, "Terlalu banyak percobaan. Coba lagi 15 menit lagi.")
@@ -262,7 +262,7 @@ def masuk_staf(conn, password: str) -> str:
 
 
 def staf_valid(conn, token: str | None) -> bool:
-    if not token or not os.getenv("STAF_PASSWORD"):
+    if not token or not os.getenv("STAFF_PASSWORD"):
         return False
     ada = conn.execute(
         "SELECT 1 FROM staf_sesi WHERE token_hash = ? AND dibuat > ?", (_hash(token), waktu(UMUR_SESI_STAF))
