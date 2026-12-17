@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useState } from "react";
+import { useKonfirmasi } from "@/components/Konfirmasi";
 import Struk from "@/components/Struk";
 import { ApiError, api } from "@/lib/api";
 import { waktuWIB } from "@/lib/status";
@@ -94,6 +95,7 @@ export default function HalamanStaf() {
   const [galat, setGalat] = useState("");
   const [sibuk, setSibuk] = useState(false);
   const [struk, setStruk] = useState<string | null>(null);
+  const [dialogKonfirmasi, tanya] = useKonfirmasi();
 
   const muat = useCallback(() => {
     api<Papan>("/api/staf/papan")
@@ -228,11 +230,32 @@ export default function HalamanStaf() {
                         <button
                           type="button"
                           disabled={sibuk}
-                          onClick={() => {
-                            const catatan =
-                              p.status === "menunggu pembayaran" ? "" : " Pesanan sudah dibayar: pengembalian uang diurus manual.";
-                            if (window.confirm(`Batalkan ${p.id}?${catatan}`))
-                              aksi(`/api/staf/pesanan/${p.nomor}/status`, { status: "dibatalkan" });
+                          onClick={async () => {
+                            const dibayar = p.status !== "menunggu pembayaran";
+                            const yakin = await tanya({
+                              judul: `Batalkan ${p.id}?`,
+                              pesan: dibayar
+                                ? "Pesanan akan dihapus dari papan barista."
+                                : "Stok dikembalikan dan tagihan pelanggan ikut dibatalkan.",
+                              rincian: (
+                                <div className="flex justify-between gap-3">
+                                  <span>
+                                    {p.jumlah} × {judul(p.nama)}
+                                    <span className="block text-xs text-redup">
+                                      Meja {p.meja ?? "-"} · {p.kode_bayar ?? "belum dibayar"}
+                                    </span>
+                                  </span>
+                                  <span className="font-semibold">{rupiah(p.total)}</span>
+                                </div>
+                              ),
+                              peringatan: dibayar
+                                ? `Pesanan ini sudah dibayar (${(p.metode ?? "").toUpperCase()}). Kembalikan ${rupiah(p.total)} ke pelanggan secara manual.`
+                                : undefined,
+                              ya: "Ya, batalkan",
+                              tidak: "Kembali",
+                              bahaya: true,
+                            });
+                            if (yakin) aksi(`/api/staf/pesanan/${p.nomor}/status`, { status: "dibatalkan" });
                           }}
                           className="rounded-lg border border-garis px-3 py-1.5 text-sm text-redup hover:text-teks disabled:opacity-50"
                         >
@@ -300,6 +323,7 @@ export default function HalamanStaf() {
       )}
 
       {struk && <Struk url={`/api/staf/struk/${struk}`} onTutup={() => setStruk(null)} />}
+      {dialogKonfirmasi}
     </main>
   );
 }

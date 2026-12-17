@@ -5,6 +5,7 @@ import DaftarMenu from "@/components/DaftarMenu";
 import DetailMenu from "@/components/DetailMenu";
 import Gelembung from "@/components/Gelembung";
 import JejakTool from "@/components/JejakTool";
+import { useKonfirmasi } from "@/components/Konfirmasi";
 import Pembayaran from "@/components/Pembayaran";
 import PesananSaya from "@/components/PesananSaya";
 import PilihMeja from "@/components/PilihMeja";
@@ -47,6 +48,7 @@ export default function Beranda() {
   const [info, setInfo] = useState<InfoPesanan | null>(null);
   const [bayarBuka, setBayarBuka] = useState(false);
   const [strukKode, setStrukKode] = useState<string | null>(null);
+  const [dialogKonfirmasi, tanya] = useKonfirmasi();
   const akhir = useRef<HTMLDivElement>(null);
   const kolom = useRef<HTMLInputElement>(null);
 
@@ -143,7 +145,24 @@ export default function Beranda() {
   }
 
   async function batal(id: string) {
-    if (!window.confirm(`Batalkan pesanan ${id}?`)) return;
+    const p = info?.pesanan.find((x) => x.id === id);
+    const yakin = await tanya({
+      judul: "Batalkan pesanan ini?",
+      pesan: "Pesanan yang dibatalkan tidak bisa dikembalikan. Kamu bisa memesan lagi kapan saja.",
+      rincian: p && (
+        <div className="flex justify-between gap-3">
+          <span>
+            {p.jumlah} × {judul(p.nama)}
+            <span className="block text-xs text-redup">{p.id}</span>
+          </span>
+          <span className="font-semibold">{rupiah(p.total)}</span>
+        </div>
+      ),
+      ya: "Ya, batalkan",
+      tidak: "Tidak jadi",
+      bahaya: true,
+    });
+    if (!yakin) return;
     setSibuk(true);
     try {
       await api(`/api/pesanan/${parseInt(id.replace("ORD-", ""), 10)}/batal`, "POST");
@@ -355,6 +374,8 @@ export default function Beranda() {
           }}
         />
       )}
+
+      {dialogKonfirmasi}
 
       {strukKode && <Struk url={`/api/struk/${strukKode}`} onTutup={() => setStrukKode(null)} />}
 

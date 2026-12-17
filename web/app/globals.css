@@ -66,3 +66,20 @@ body {
   .struk-cetak, .struk-cetak * { visibility: visible; }
   .struk-cetak { position: fixed; left: 0; top: 0; width: 80mm; box-shadow: none; }
 }
+
+/* Dialog muncul dengan sedikit membesar, latar memudar. */
+dialog[open] {
+  animation: dialog-masuk 0.18s ease-out;
+}
+dialog[open]::backdrop {
+  animation: latar-masuk 0.18s ease-out;
+}
+@keyframes dialog-masuk {
+  from { opacity: 0; transform: translateY(8px) scale(0.97); }
+}
+@keyframes latar-masuk {
+  from { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog[open], dialog[open]::backdrop { animation: none; }
+}
