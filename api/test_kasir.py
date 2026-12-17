@@ -1,4 +1,4 @@
-"""Tes pembayaran simulasi, alur status, struk, mode demo, dan halaman staf. Tanpa jaringan."""
+"""Tes pembayaran, alur status, struk, dan halaman staf. Tanpa jaringan."""
 
 import os
 import tempfile
@@ -54,7 +54,7 @@ class TesPembayaran(unittest.TestCase):
         self.assertIn(b["kode"], b["qr"])
         with self.assertRaises(kasir.Galat):  # struk belum ada sebelum lunas
             kasir.struk(self.conn, b["kode"], "a")
-        kasir.simulasi_bayar(self.conn, "a", b["kode"])
+        kasir.konfirmasi_bayar(self.conn, b["kode"])
         self.assertEqual({status(self.conn, 1), status(self.conn, 2)}, {"dibayar"})
         s = kasir.struk(self.conn, b["kode"], "a")
         self.assertEqual(s["total"], 48000)
@@ -66,14 +66,14 @@ class TesPembayaran(unittest.TestCase):
         self.assertIsNone(info["pembayaran"])
         self.assertEqual(info["pesanan"][0]["kode_bayar"], b["kode"])
         with self.assertRaises(kasir.Galat):  # tidak bisa dilunasi dua kali
-            kasir.simulasi_bayar(self.conn, "a", b["kode"])
+            kasir.konfirmasi_bayar(self.conn, b["kode"])
 
-    def test_struk_dan_pembayaran_hanya_milik_sendiri(self):
+    def test_struk_hanya_milik_sendiri(self):
         pesan(self.toko)
         b = kasir.buat_pembayaran(self.conn, "a", "qris", 4)
         with self.assertRaises(kasir.Galat):
-            kasir.simulasi_bayar(self.conn, "b", b["kode"])
-        kasir.simulasi_bayar(self.conn, "a", b["kode"])
+            kasir.konfirmasi_bayar(self.conn, "PAY-TIDAKADA")
+        kasir.konfirmasi_bayar(self.conn, b["kode"])
         with self.assertRaises(kasir.Galat):
             kasir.struk(self.conn, b["kode"], "b")
         self.assertEqual(kasir.struk(self.conn, b["kode"])["kode"], b["kode"])  # staf
@@ -92,17 +92,16 @@ class TesPembayaran(unittest.TestCase):
         lama = kasir.buat_pembayaran(self.conn, "a", "qris", 4)
         baru = kasir.buat_pembayaran(self.conn, "a", "tunai", 4)
         with self.assertRaises(kasir.Galat):
-            kasir.simulasi_bayar(self.conn, "a", lama["kode"])
+            kasir.konfirmasi_bayar(self.conn, lama["kode"])
         self.assertEqual(kasir.pesanan_saya(self.conn, "a")["pembayaran"]["kode"], baru["kode"])
 
     def test_tunai_dikonfirmasi_kasir(self):
         pesan(self.toko)
         b = kasir.buat_pembayaran(self.conn, "a", "tunai", 4)
-        with mock.patch.dict(os.environ, {"DEMO_OTOMATIS": "0"}):
-            with self.assertRaises(kasir.Galat):
-                kasir.simulasi_bayar(self.conn, "a", b["kode"])
-        kasir.terima_tunai(self.conn, b["kode"])
+        self.assertEqual(kasir.papan_staf(self.conn)["bayar_menunggu"][0]["metode"], "tunai")
+        kasir.konfirmasi_bayar(self.conn, b["kode"])
         self.assertEqual(status(self.conn, 1), "dibayar")
+        self.assertEqual(kasir.papan_staf(self.conn)["bayar_menunggu"], [])
 
     def test_batal_mengembalikan_stok_dan_hanya_sebelum_bayar(self):
         awal = stok(self.conn, "americano")
@@ -113,10 +112,10 @@ class TesPembayaran(unittest.TestCase):
         kasir.batalkan_pesanan(self.conn, "a", 1)
         self.assertEqual(stok(self.conn, "americano"), awal)
         with self.assertRaises(kasir.Galat):  # pembayarannya ikut batal
-            kasir.simulasi_bayar(self.conn, "a", b["kode"])
+            kasir.konfirmasi_bayar(self.conn, b["kode"])
         pesan(self.toko)
         b = kasir.buat_pembayaran(self.conn, "a", "qris", 4)
-        kasir.simulasi_bayar(self.conn, "a", b["kode"])
+        kasir.konfirmasi_bayar(self.conn, b["kode"])
         with self.assertRaises(kasir.Galat):
             kasir.batalkan_pesanan(self.conn, "a", 2)
 
@@ -128,39 +127,22 @@ class TesStatus(unittest.TestCase):
         toko.pilih_meja(2)
         pesan(toko)
         b = kasir.buat_pembayaran(self.conn, "a", "qris", 2)
-        kasir.simulasi_bayar(self.conn, "a", b["kode"])
+        kasir.konfirmasi_bayar(self.conn, b["kode"])
 
     def test_staf_maju_satu_langkah(self):
-        with mock.patch.dict(os.environ, {"DEMO_OTOMATIS": "0"}):
-            with self.assertRaises(kasir.Galat):
-                kasir.ubah_status_staf(self.conn, 1, "selesai")  # tidak boleh lompat
-            for s in ("diproses", "siap", "selesai"):
-                kasir.ubah_status_staf(self.conn, 1, s)
-                self.assertEqual(status(self.conn, 1), s)
-            with self.assertRaises(kasir.Galat):
-                kasir.ubah_status_staf(self.conn, 1, "dibatalkan")
+        with self.assertRaises(kasir.Galat):
+            kasir.ubah_status_staf(self.conn, 1, "selesai")  # tidak boleh lompat
+        for s in ("diproses", "siap", "selesai"):
+            kasir.ubah_status_staf(self.conn, 1, s)
+            self.assertEqual(status(self.conn, 1), s)
+        with self.assertRaises(kasir.Galat):
+            kasir.ubah_status_staf(self.conn, 1, "dibatalkan")
 
     def test_staf_membatalkan_pesanan_dibayar_tanpa_mengembalikan_stok(self):
         sisa = stok(self.conn, "americano")
         kasir.ubah_status_staf(self.conn, 1, "dibatalkan")
         self.assertEqual(status(self.conn, 1), "dibatalkan")
         self.assertEqual(stok(self.conn, "americano"), sisa)
-
-    def test_mode_demo_memajukan_status_setelah_jeda(self):
-        kasir.majukan_otomatis(self.conn)
-        self.assertEqual(status(self.conn, 1), "dibayar")  # jeda belum lewat
-        mundur = lambda detik: self.conn.execute(  # noqa: E731
-            "UPDATE pesanan SET status_diubah = ? WHERE id = 1", (kasir.waktu(detik),)
-        )
-        for berikut in ("diproses", "siap", "selesai"):
-            mundur(120)
-            kasir.majukan_otomatis(self.conn)
-            self.assertEqual(status(self.conn, 1), berikut)
-        with mock.patch.dict(os.environ, {"DEMO_OTOMATIS": "0"}):
-            self.conn.execute("UPDATE pesanan SET status = 'dibayar' WHERE id = 1")
-            mundur(120)
-            kasir.majukan_otomatis(self.conn)
-            self.assertEqual(status(self.conn, 1), "dibayar")
 
     def test_papan_staf(self):
         papan = kasir.papan_staf(self.conn)
@@ -221,8 +203,8 @@ class TesHttpKasir(unittest.TestCase):
                     self.assertEqual(http.post("/api/staf/masuk", json={"password": "salah"}).status_code, 401)
                     self.assertEqual(http.post("/api/staf/masuk", json={"password": "rahasia-uji"}).status_code, 200)
                     papan = http.get("/api/staf/papan").json()
-                    self.assertEqual(papan["tunai_menunggu"][0]["kode"], b["kode"])
-                    self.assertEqual(http.post(f"/api/staf/bayar/{b['kode']}/terima").status_code, 200)
+                    self.assertEqual(papan["bayar_menunggu"][0]["kode"], b["kode"])
+                    self.assertEqual(http.post(f"/api/staf/bayar/{b['kode']}/konfirmasi").status_code, 200)
                     r = http.post("/api/staf/pesanan/1/status", json={"status": "diproses"})
                     self.assertEqual(r.json()["status"], "diproses")
                     self.assertEqual(http.get(f"/api/struk/{b['kode']}").json()["total"], 36000)

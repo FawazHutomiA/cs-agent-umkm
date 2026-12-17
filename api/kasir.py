@@ -1,8 +1,8 @@
 """Pembayaran, status pesanan, struk, dan sesi staf. Tidak bergantung pada LLM.
 
-Pembayaran di proyek ini simulasi: tidak ada uang sungguhan dan tidak ada gateway. QRIS dianggap
-lunas lewat tombol simulasi (pengganti notifikasi gateway); tunai dianggap lunas saat staf menerima
-uangnya di kasir. Agent tidak punya tool untuk mengubah status pembayaran.
+Pembayaran (QRIS maupun tunai) dianggap lunas saat kasir mengonfirmasinya di halaman staf. Belum ada
+gateway: kasir mengecek dana QRIS masuk atau menerima uang tunai, lalu menekan konfirmasi.
+Agent tidak punya tool untuk mengubah status pembayaran.
 """
 
 import hashlib
@@ -15,9 +15,7 @@ from toko import ALUR_STATUS, MENUNGGU_BAYAR, STATUS_AKTIF
 
 METODE = ("qris", "tunai")
 NAMA_TOKO = "Kopi Kita"
-ALAMAT_TOKO = "Jalan Contoh No. 1 (alamat dummy)"
-# Mode demo: status maju sendiri setelah dibayar (detik sejak perubahan status terakhir).
-JEDA_DEMO = {"dibayar": 10, "diterima": 10, "diproses": 40, "siap": 40}
+ALAMAT_TOKO = "Jalan Contoh No. 1"
 # Perubahan status yang boleh dilakukan staf.
 LANJUT = {"dibayar": "diproses", "diterima": "diproses", "diproses": "siap", "siap": "selesai"}
 UMUR_SESI_STAF = 12 * 3600
@@ -32,10 +30,6 @@ class Galat(Exception):
         self.kode, self.pesan = kode, pesan
 
 
-def mode_demo() -> bool:
-    return os.getenv("DEMO_OTOMATIS", "1") != "0"
-
-
 def _ord(i: int) -> str:
     return f"ORD-{i:03d}"
 
@@ -43,22 +37,9 @@ def _ord(i: int) -> str:
 # ---------- pelanggan ----------
 
 
-def majukan_otomatis(conn) -> None:
-    """Mode demo: majukan status yang sudah lewat jedanya. Dipanggil setiap kali status dibaca."""
-    if not mode_demo():
-        return
-    with conn:
-        for status, jeda in JEDA_DEMO.items():
-            conn.execute(
-                "UPDATE pesanan SET status = ?, status_diubah = ? "
-                "WHERE status = ? AND pembayaran_id IS NOT NULL AND status_diubah <= ?",
-                (LANJUT[status], waktu(), status, waktu(jeda)),
-            )
-
-
 def _isi_qr(kode: str, total: int) -> str:
-    """Isi QR simulasi, bukan QRIS sungguhan (tidak bisa dibayar dengan aplikasi bank)."""
-    return f"KOPIKITA-SIMULASI|{kode}|{total}"
+    """Isi QR pembayaran: kode dan total, dicocokkan kasir saat konfirmasi."""
+    return f"KOPIKITA|{kode}|{total}"
 
 
 def _pembayaran_menunggu(conn, pelanggan: str):
@@ -71,7 +52,6 @@ def _pembayaran_menunggu(conn, pelanggan: str):
 
 def pesanan_saya(conn, pelanggan: str) -> dict:
     """Pesanan pelanggan ini (terbaru dulu), tagihan yang belum dibayar, dan pembayaran yang menunggu."""
-    majukan_otomatis(conn)
     baris = conn.execute(
         "SELECT p.id, p.nama, p.jumlah, p.total, p.status, p.meja, p.dibuat, b.kode, b.status "
         "FROM pesanan p LEFT JOIN pembayaran b ON b.id = p.pembayaran_id "
@@ -103,7 +83,6 @@ def pesanan_saya(conn, pelanggan: str) -> dict:
             else None
         ),
         "alur": list(ALUR_STATUS),
-        "demo": mode_demo(),
     }
 
 
@@ -165,18 +144,6 @@ def _lunasi(conn, syarat: str, nilai: tuple) -> dict:
             (sekarang, b[0], MENUNGGU_BAYAR),
         )
     return {"kode": b[1], "status": "lunas", "total": b[3]}
-
-
-def simulasi_bayar(conn, pelanggan: str, kode: str) -> dict:
-    """Pengganti notifikasi gateway QRIS. Tunai hanya bisa disimulasikan di mode demo."""
-    b = conn.execute(
-        "SELECT metode FROM pembayaran WHERE kode = ? AND pelanggan = ?", (kode, pelanggan)
-    ).fetchone()
-    if not b:
-        raise Galat(404, "Pembayaran tidak ditemukan.")
-    if b[0] == "tunai" and not mode_demo():
-        raise Galat(403, "Pembayaran tunai dikonfirmasi kasir.")
-    return _lunasi(conn, "kode = ? AND pelanggan = ?", (kode, pelanggan))
 
 
 def batalkan_pesanan(conn, pelanggan: str, nomor: int) -> dict:
@@ -277,8 +244,7 @@ def keluar_staf(conn, token: str | None) -> None:
 
 
 def papan_staf(conn) -> dict:
-    """Pesanan aktif, tunai yang menunggu di kasir, dan eskalasi terbuka."""
-    majukan_otomatis(conn)
+    """Pesanan aktif, pembayaran yang menunggu konfirmasi kasir, dan eskalasi terbuka."""
     tanda = ", ".join("?" * len(STATUS_AKTIF))
     pesanan = conn.execute(
         "SELECT p.id, p.nama, p.jumlah, p.total, p.status, p.meja, p.dibuat, b.kode, b.metode "
@@ -286,9 +252,10 @@ def papan_staf(conn) -> dict:
         "ORDER BY p.id",
         STATUS_AKTIF,
     ).fetchall()
-    tunai = conn.execute(
-        "SELECT b.kode, b.total, b.dibuat, (SELECT MAX(meja) FROM pesanan WHERE pembayaran_id = b.id) "
-        "FROM pembayaran b WHERE b.status = 'menunggu' AND b.metode = 'tunai' ORDER BY b.id"
+    menunggu = conn.execute(
+        "SELECT b.kode, b.metode, b.total, b.dibuat, "
+        "(SELECT MAX(meja) FROM pesanan WHERE pembayaran_id = b.id) "
+        "FROM pembayaran b WHERE b.status = 'menunggu' ORDER BY b.id"
     ).fetchall()
     selesai = conn.execute(
         "SELECT b.kode, b.total, b.metode, b.lunas_pada FROM pembayaran b WHERE b.status = 'lunas' "
@@ -303,19 +270,16 @@ def papan_staf(conn) -> dict:
              "dibuat": d, "kode_bayar": k, "metode": mt}
             for i, n, j, t, s, m, d, k, mt in pesanan
         ],
-        "tunai_menunggu": [{"kode": k, "total": t, "dibuat": d, "meja": m} for k, t, d, m in tunai],
+        "bayar_menunggu": [
+            {"kode": k, "metode": mt, "total": t, "dibuat": d, "meja": m} for k, mt, t, d, m in menunggu
+        ],
         "lunas_terakhir": [{"kode": k, "total": t, "metode": mt, "lunas_pada": w} for k, t, mt, w in selesai],
         "eskalasi": [{"nomor": i, "alasan": a, "dibuat": d} for i, a, d in eskalasi],
-        "demo": mode_demo(),
     }
 
 
-def terima_tunai(conn, kode: str) -> dict:
-    b = conn.execute("SELECT metode FROM pembayaran WHERE kode = ?", (kode,)).fetchone()
-    if not b:
-        raise Galat(404, "Pembayaran tidak ditemukan.")
-    if b[0] != "tunai":
-        raise Galat(400, "Pembayaran ini bukan tunai.")
+def konfirmasi_bayar(conn, kode: str) -> dict:
+    """Kasir sudah menerima uang tunai atau melihat dana QRIS masuk."""
     return _lunasi(conn, "kode = ?", (kode,))
 
 

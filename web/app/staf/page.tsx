@@ -22,10 +22,9 @@ type PesananStaf = {
 
 type Papan = {
   pesanan: PesananStaf[];
-  tunai_menunggu: { kode: string; total: number; dibuat: string; meja: number | null }[];
+  bayar_menunggu: { kode: string; metode: string; total: number; dibuat: string; meja: number | null }[];
   lunas_terakhir: { kode: string; total: number; metode: string; lunas_pada: string }[];
   eskalasi: { nomor: number; alasan: string; dibuat: string }[];
-  demo: boolean;
 };
 
 const KOLOM = [
@@ -151,12 +150,7 @@ export default function HalamanStaf() {
           <span aria-hidden className="grid size-10 place-items-center rounded-xl bg-aksen text-xl text-di-aksen">
             ☕
           </span>
-          <div>
-            <h1 className="text-lg font-semibold">Kopi Kita · Staf</h1>
-            <p className="text-xs text-redup">
-              Diperbarui setiap 4 detik{papan?.demo ? " · mode demo: status juga maju otomatis" : ""}
-            </p>
-          </div>
+          <h1 className="text-lg font-semibold">Kopi Kita · Staf</h1>
         </div>
         <button type="button" onClick={keluar} className="rounded-xl border border-garis px-3 py-2 text-sm hover:bg-kartu">
           Keluar
@@ -173,24 +167,24 @@ export default function HalamanStaf() {
       {papan && (
         <>
           <section className="rounded-2xl border border-garis bg-kartu p-4">
-            <h2 className="mb-2 font-semibold">Kasir: tunai menunggu ({papan.tunai_menunggu.length})</h2>
-            {papan.tunai_menunggu.length === 0 ? (
-              <p className="text-sm text-redup">Tidak ada pembayaran tunai yang menunggu.</p>
+            <h2 className="mb-2 font-semibold">Kasir: pembayaran menunggu ({papan.bayar_menunggu.length})</h2>
+            {papan.bayar_menunggu.length === 0 ? (
+              <p className="text-sm text-redup">Tidak ada pembayaran yang menunggu.</p>
             ) : (
               <ul className="flex flex-wrap gap-2">
-                {papan.tunai_menunggu.map((t) => (
+                {papan.bayar_menunggu.map((t) => (
                   <li key={t.kode} className="flex items-center gap-3 rounded-xl border border-garis px-3 py-2">
                     <span className="font-mono font-bold">{t.kode}</span>
                     <span className="text-sm">
-                      {rupiah(t.total)} · Meja {t.meja ?? "-"}
+                      {rupiah(t.total)} · {t.metode.toUpperCase()} · Meja {t.meja ?? "-"}
                     </span>
                     <button
                       type="button"
                       disabled={sibuk}
-                      onClick={() => aksi(`/api/staf/bayar/${t.kode}/terima`)}
+                      onClick={() => aksi(`/api/staf/bayar/${t.kode}/konfirmasi`)}
                       className="rounded-lg bg-aksen px-3 py-1.5 text-sm font-medium text-di-aksen disabled:opacity-50"
                     >
-                      Terima tunai
+                      {t.metode === "tunai" ? "Terima tunai" : "Konfirmasi QRIS"}
                     </button>
                   </li>
                 ))}

@@ -100,7 +100,6 @@ export default function DetailMenu({
             </button>
           </div>
         )}
-        <p className="text-xs text-redup">Pesanan dikonfirmasi lewat chat sebelum dibuat.</p>
       </div>
     </dialog>
   );

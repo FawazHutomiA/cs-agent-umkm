@@ -204,11 +204,6 @@ export default function Beranda() {
         </div>
       </header>
 
-      <p className="text-xs text-redup">
-        Demo portofolio. Jangan masukkan data pribadi: isi chat diproses Gemini API dan dapat ditinjau.
-        Untuk usia 18 tahun ke atas.
-      </p>
-
       <div className="flex gap-1 rounded-xl bg-garis/60 p-1 lg:hidden" role="tablist">
         <button role="tab" aria-selected={tab === "menu"} onClick={() => setTab("menu")} className={tabKelas(tab === "menu")}>
           Menu

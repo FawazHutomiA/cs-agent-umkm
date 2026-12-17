@@ -18,7 +18,7 @@ def main() -> None:
     from llm import buat_client, jawab
 
     client, toko, riwayat = buat_client(), Toko(), []
-    print("Chat dimulai. Gunakan data dummy saja. Ketik 'keluar' untuk berhenti.")
+    print("Chat dimulai. Ketik 'keluar' untuk berhenti.")
     while True:
         try:
             teks = input("Anda: ").strip()

@@ -48,7 +48,6 @@ export type InfoPesanan = {
   tagihan: { total: number; jumlah: number };
   pembayaran: InfoPembayaran | null;
   alur: string[];
-  demo: boolean;
 };
 
 export type DataStruk = {

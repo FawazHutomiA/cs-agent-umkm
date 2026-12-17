@@ -122,8 +122,7 @@ def reset(sesi: str | None = Cookie(default=None)):
 @app.get("/api/pesanan")
 def pesanan_saya(sesi: str | None = Cookie(default=None)):
     if not web_chat.sesi_valid(sesi):
-        return {"pesanan": [], "tagihan": {"total": 0, "jumlah": 0}, "pembayaran": None,
-                "alur": [], "demo": kasir.mode_demo()}
+        return {"pesanan": [], "tagihan": {"total": 0, "jumlah": 0}, "pembayaran": None, "alur": []}
     return dengan_db(lambda conn: kasir.pesanan_saya(conn, sesi))
 
 
@@ -143,12 +142,6 @@ def bayar(data: Bayar, sesi: str | None = Cookie(default=None)):
     return dengan_db(
         lambda conn: kasir.buat_pembayaran(conn, sesi, data.metode, Toko(conn, sesi).meja())
     )
-
-
-@app.post("/api/bayar/{kode}/simulasi")
-def simulasi_bayar(kode: str, sesi: str | None = Cookie(default=None)):
-    sesi = sesi_wajib(sesi)
-    return dengan_db(lambda conn: kasir.simulasi_bayar(conn, sesi, kode))
 
 
 @app.get("/api/struk/{kode}")
@@ -205,9 +198,9 @@ def ubah_status(nomor: int, data: UbahStatus, staf: str | None = Cookie(default=
     return sebagai_staf(staf, lambda conn: kasir.ubah_status_staf(conn, nomor, data.status))
 
 
-@app.post("/api/staf/bayar/{kode}/terima")
-def terima_tunai(kode: str, staf: str | None = Cookie(default=None)):
-    return sebagai_staf(staf, lambda conn: kasir.terima_tunai(conn, kode))
+@app.post("/api/staf/bayar/{kode}/konfirmasi")
+def konfirmasi_bayar(kode: str, staf: str | None = Cookie(default=None)):
+    return sebagai_staf(staf, lambda conn: kasir.konfirmasi_bayar(conn, kode))
 
 
 @app.get("/api/staf/struk/{kode}")

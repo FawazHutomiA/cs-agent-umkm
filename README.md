@@ -1,9 +1,9 @@
 # CS Agent UMKM
 
 CS agent untuk kedai kopi fiktif **Kopi Kita**: cek harga dan stok, buat draf pesanan, simpan
-setelah pelanggan setuju, bayar (simulasi QRIS atau tunai), pantau status sampai diantar ke meja,
+setelah pelanggan setuju, bayar (QRIS atau tunai, dikonfirmasi kasir), pantau status sampai diantar ke meja,
 cetak struk, dan eskalasi ke admin. Ada halaman staf untuk kasir dan barista. Bisa dipakai lewat
-web chat, WhatsApp, atau terminal. Proyek portofolio; seluruh data dan pembayaran simulasi.
+web chat, WhatsApp, atau terminal. Proyek portofolio; seluruh data fiktif.
 
 **Demo:** https://cs-agent-umkm-web.vercel.app (API: https://cs-agent-umkm.vercel.app/api/health)
 
@@ -20,7 +20,7 @@ cookie sesi tetap satu origin.
 | File | Isi |
 |---|---|
 | `api/main.py` | Endpoint HTTP: chat, menu, meja, pesanan, pembayaran, struk, dan `/api/staf/*` |
-| `api/kasir.py` | Pembayaran simulasi, struk, alur status, mode demo, login staf |
+| `api/kasir.py` | Pembayaran, struk, alur status, login staf |
 | `api/web_chat.py` | Sesi, batas pemakaian, panggilan agent |
 | `api/llm.py` | Agent loop dan panggilan Gemini (model `gemini-3.5-flash-lite`) |
 | `api/toko.py` | Aturan pesanan dan tools |
@@ -116,25 +116,22 @@ menunggu pembayaran → dibayar → diproses → siap → selesai (sudah diantar
 1. Pesanan yang dikonfirmasi berstatus **menunggu pembayaran**. Tagihan dan tombol **Bayar** muncul
    di bawah chat dan di tab **Pesanan**. Semua pesanan yang belum dibayar dibayar sekaligus; meja
    wajib dipilih dulu.
-2. **QRIS (simulasi):** layar menampilkan QR dan tombol "Simulasikan pembayaran berhasil". QR-nya
-   bukan QRIS sungguhan dan tidak bisa dibayar dengan aplikasi bank. Untuk toko sungguhan, tombol ini
-   diganti callback dari penyedia pembayaran.
+2. **QRIS:** layar menampilkan QR berisi kode `PAY-XXXXXX` dan total. Kasir mengecek dana masuk lalu
+   menekan "Konfirmasi QRIS" di halaman staf. QR-nya belum terhubung ke penyedia QRIS sungguhan.
 3. **Tunai:** pelanggan mendapat kode `PAY-XXXXXX` untuk ditunjukkan ke kasir. Kasir menekan
-   "Terima tunai" di halaman staf, dan layar pelanggan berubah sendiri.
-4. Setelah lunas, **struk** bisa dibuka dan dicetak dari tab Pesanan. Status diperbarui setiap 4 detik.
+   "Terima tunai" di halaman staf.
+   Untuk keduanya, layar pelanggan berubah sendiri setelah dikonfirmasi.
+4. Setelah lunas, **struk** bisa dibuka dan dicetak dari tab Pesanan. Status berikutnya (diproses,
+   siap, selesai) diubah staf; layar pelanggan diperbarui setiap 4 detik.
 5. Pesanan yang belum dibayar bisa dibatalkan pelanggan; stok dikembalikan. Pesanan yang sudah
    dibayar hanya bisa dibatalkan staf, dan pengembalian uang diurus manual.
 
 Agent tidak bisa menerima atau mengonfirmasi pembayaran; ia hanya mengarahkan ke tombol Bayar atau kasir.
 
-**Mode demo** (`DEMO_OTOMATIS=1`, bawaan): pesanan yang sudah dibayar maju sendiri (dibayar → diproses
-setelah 10 detik, → siap dan → selesai masing-masing setelah 40 detik), dan pembayaran tunai juga bisa
-disimulasikan dari layar pelanggan. Agar hanya staf yang mengubah status, isi `DEMO_OTOMATIS=0`.
-
 ### Halaman staf
 
 Buka `/staf` (misalnya http://localhost:3001/staf) dan masuk dengan `STAFF_PASSWORD`. Isinya: pembayaran
-tunai yang menunggu, papan pesanan per status dengan tombol maju satu langkah atau batalkan,
+QRIS dan tunai yang menunggu konfirmasi, papan pesanan per status dengan tombol maju satu langkah atau batalkan,
 pembayaran lunas terakhir beserta struknya, dan eskalasi terbuka. Jika `STAFF_PASSWORD` kosong, login
 staf dimatikan. Login dikunci sementara setelah 10 kali salah dalam 15 menit; sesi berlaku 12 jam.
 
@@ -175,7 +172,7 @@ sebaiknya database terpisah) diisi.
 Backend dan frontend adalah dua project Vercel. Urutannya penting karena frontend butuh alamat backend.
 
 1. **Backend.** Import repository, set **Root Directory** `api`, isi `GEMINI_API_KEY` dan
-   `STAFF_PASSWORD` (opsional `DEMO_OTOMATIS=0`). Di tab Storage
+   `STAFF_PASSWORD`. Di tab Storage
    tambahkan Neon (paket Free) dan hubungkan ke project; ini mengisi `DATABASE_URL`. Entry point
    diatur di `api/pyproject.toml` (`main:app`). Setelah deploy, `GET /api/health` harus membalas
    `{"ok": true}`.
@@ -225,7 +222,7 @@ Alamat tunnel gratis berubah setiap dijalankan ulang, jadi Callback URL harus di
 - Satu worker, pesan diproses bergantian. Cukup untuk demo.
 - Pesan yang gagal atau terpotong tidak diulang otomatis.
 - Pesan di atas 30 per jam per pelanggan WhatsApp diabaikan tanpa balasan.
-- Pembayaran hanya simulasi; belum terhubung ke penyedia QRIS.
+- QRIS belum terhubung ke penyedia pembayaran; semua pembayaran dikonfirmasi kasir secara manual.
 - Satu password untuk semua staf, tanpa akun per orang.
 - Belum ada notifikasi eskalasi atau batas biaya harian untuk WhatsApp.
 - Deteksi persetujuan memakai daftar kata sederhana.

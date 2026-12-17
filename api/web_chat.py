@@ -36,7 +36,7 @@ def _sejak(**selisih) -> str:
 def _catat_pemakaian(conn, sesi: str, teks: str) -> None:
     hitung = "SELECT COUNT(*) FROM kotak_masuk WHERE diterima > ?"
     if conn.execute(hitung, (_sejak(days=1),)).fetchone()[0] >= MAKS_PER_HARI:
-        raise Ditolak(429, "Kuota demo hari ini sudah habis. Coba lagi besok.")
+        raise Ditolak(429, "Kuota chat hari ini sudah habis. Coba lagi besok.")
     per_sesi = conn.execute(
         hitung + " AND pelanggan = ?", (_sejak(hours=1), sesi)
     ).fetchone()[0]

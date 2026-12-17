@@ -138,10 +138,6 @@ export default function PesananSaya({
         </ul>
       )}
 
-      {info.demo && aktif.some((p) => p.status !== "menunggu pembayaran") && (
-        <p className="text-xs text-redup">Mode demo: status maju sendiri setiap beberapa detik setelah dibayar.</p>
-      )}
-
       {lain.length > 0 && (
         <div>
           <button type="button" onClick={() => setRiwayat((r) => !r)} aria-expanded={riwayat} className="text-sm text-redup underline">

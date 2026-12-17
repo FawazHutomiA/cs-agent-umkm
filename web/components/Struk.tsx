@@ -71,7 +71,7 @@ export default function Struk({ url, onTutup }: { url: string; onTutup: () => vo
               <span>LUNAS</span>
             </p>
             <hr className="my-3 border-dashed border-[#1f1b16]/40" />
-            <p className="text-center text-xs">Terima kasih! Struk simulasi untuk demo.</p>
+            <p className="text-center text-xs">Terima kasih!</p>
           </>
         )}
       </div>
