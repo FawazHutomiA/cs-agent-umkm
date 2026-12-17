@@ -4,6 +4,8 @@ CS agent untuk kedai kopi fiktif **Kopi Kita**: cek harga dan stok, buat draf pe
 setelah pelanggan setuju, dan eskalasi ke admin. Bisa dipakai lewat web chat, WhatsApp, atau
 terminal. Proyek portofolio; seluruh data simulasi.
 
+**Demo:** https://cs-agent-umkm-web.vercel.app (API: https://cs-agent-umkm.vercel.app/api/health)
+
 ## Struktur
 
 | Folder | Isi |
