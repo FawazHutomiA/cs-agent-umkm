@@ -23,9 +23,16 @@ class TesToolsBaru(unittest.TestCase):
         return toko.konfirmasi_pesanan()
 
     def test_cari_produk(self):
-        self.assertEqual(len(self.toko.cari_produk("")["produk"]), 3)
-        self.assertEqual(self.toko.cari_produk("KOPI")["produk"][0]["nama"], "kopi susu")
-        for isi in ("%", "teh", "' OR 1=1 --"):
+        semua = self.toko.cari_produk("")["produk"]
+        self.assertEqual(len(semua), 14)
+        self.assertTrue(all(p["kategori"] and p["deskripsi"] for p in semua))
+        nama = [p["nama"] for p in self.toko.cari_produk("KOPI")["produk"]]
+        self.assertIn("kopi susu", nama)
+        self.assertIn("es kopi gula aren", nama)
+        self.assertNotIn("matcha latte", nama)
+        makanan = {p["nama"] for p in self.toko.cari_produk("makanan")["produk"]}
+        self.assertEqual(makanan, {"croissant", "roti bakar", "pisang goreng", "kentang goreng"})
+        for isi in ("%", "jus", "' OR 1=1 --"):
             self.assertEqual(self.toko.cari_produk(isi)["produk"], [])
 
     def test_status_hanya_milik_sendiri(self):
@@ -90,6 +97,24 @@ class TesToolsBaru(unittest.TestCase):
 
     def test_faq_ada_di_system_prompt(self):
         self.assertIn("Jam buka", SYSTEM)
+
+    def test_produk_lama_dilengkapi_tanpa_menimpa_harga_dan_stok(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "lama.db")
+            lama = sqlite3.connect(path)
+            lama.execute("CREATE TABLE produk (nama TEXT PRIMARY KEY, harga INTEGER NOT NULL, stok INTEGER NOT NULL)")
+            lama.execute("INSERT INTO produk VALUES ('americano', 16000, 3)")
+            lama.commit()
+            lama.close()
+            for _ in range(2):  # aman dijalankan berulang
+                conn = buka(path)
+                p = Toko(conn, "a").cek_produk("americano")
+                self.assertEqual((p["harga"], p["stok"]), (16000, 3))
+                baris = conn.execute("SELECT kategori, deskripsi FROM produk WHERE nama = 'americano'").fetchone()
+                self.assertEqual(baris[0], "kopi")
+                self.assertTrue(baris[1])
+                self.assertEqual(conn.execute("SELECT COUNT(*) FROM produk").fetchone()[0], 14)
+                conn.close()
 
     def test_database_lama_dimigrasi(self):
         with tempfile.TemporaryDirectory() as folder:

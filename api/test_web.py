@@ -68,6 +68,10 @@ class TesHttp(unittest.TestCase):
                     self.assertEqual(r.json()["balasan"], "Halo!")
                     self.assertIn("HttpOnly", r.headers["set-cookie"])
                     self.assertEqual(http.post("/api/chat", json={"teks": " "}).status_code, 400)
+                    menu = http.get("/api/menu").json()["produk"]
+                    self.assertEqual(len(menu), 14)
+                    self.assertEqual(set(menu[0]), {"nama", "harga", "stok", "kategori", "deskripsi"})
+                    self.assertNotIn("set-cookie", http.get("/api/menu").headers)
                     self.assertEqual(http.get("/api/meja").json(), {"meja": None, "jumlah_meja": 12})
                     r = http.post("/api/meja", json={"nomor": 4})
                     self.assertEqual(r.json(), {"meja": 4, "pesanan_aktif_dipindah": 0})

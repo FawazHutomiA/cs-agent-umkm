@@ -10,7 +10,9 @@ SKEMA = """
 CREATE TABLE IF NOT EXISTS produk (
     nama TEXT PRIMARY KEY,
     harga INTEGER NOT NULL,
-    stok INTEGER NOT NULL CHECK (stok >= 0)
+    stok INTEGER NOT NULL CHECK (stok >= 0),
+    kategori TEXT NOT NULL DEFAULT '',
+    deskripsi TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS pesanan (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -47,11 +49,35 @@ CREATE TABLE IF NOT EXISTS kotak_masuk (
 );
 """
 
-PRODUK_AWAL = [("kopi susu", 18000, 12), ("americano", 15000, 8), ("roti bakar", 15000, 0)]
-ISI_PRODUK = "INSERT INTO produk (nama, harga, stok) VALUES (?, ?, ?) ON CONFLICT (nama) DO NOTHING"
+# (nama, harga, stok awal, kategori, deskripsi). Nama huruf kecil dipakai tools sebagai kunci.
+PRODUK_AWAL = [
+    ("espresso", 13000, 15, "kopi", "Satu shot kopi pekat dari biji arabika Gayo."),
+    ("americano", 15000, 8, "kopi", "Espresso dengan air panas. Ringan, tanpa susu."),
+    ("kopi susu", 18000, 12, "kopi", "Espresso, susu segar, dan sedikit gula. Favorit pelanggan."),
+    ("es kopi gula aren", 20000, 14, "kopi", "Kopi susu dingin dengan manis gula aren asli."),
+    ("cappuccino", 22000, 10, "kopi", "Espresso dengan susu panas dan busa tebal."),
+    ("caffe latte", 22000, 10, "kopi", "Espresso dengan banyak susu panas, lembut dan creamy."),
+    ("v60", 25000, 6, "kopi", "Kopi seduh manual, rasa buah dan bersih. Disajikan tanpa susu."),
+    ("matcha latte", 24000, 9, "non-kopi", "Matcha Jepang dengan susu segar, panas atau dingin."),
+    ("cokelat panas", 20000, 11, "non-kopi", "Cokelat hitam leleh dengan susu panas."),
+    ("teh tarik", 15000, 12, "non-kopi", "Teh hitam dan susu kental manis yang ditarik hingga berbusa."),
+    ("croissant", 18000, 7, "makanan", "Croissant mentega, renyah di luar dan lembut di dalam."),
+    ("roti bakar", 15000, 0, "makanan", "Roti bakar cokelat keju."),
+    ("pisang goreng", 12000, 10, "makanan", "Pisang kepok goreng tepung dengan taburan gula halus."),
+    ("kentang goreng", 17000, 9, "makanan", "Kentang goreng renyah dengan saus sambal dan mayones."),
+]
+# Produk baru ditambahkan; produk lama hanya dilengkapi kategori dan deskripsinya.
+# Harga dan stok yang sudah ada di database tidak ditimpa.
+ISI_PRODUK = (
+    "INSERT INTO produk (nama, harga, stok, kategori, deskripsi) VALUES (?, ?, ?, ?, ?) "
+    "ON CONFLICT (nama) DO UPDATE SET kategori = excluded.kategori, deskripsi = excluded.deskripsi "
+    "WHERE produk.deskripsi = ''"
+)
 _sudah_disiapkan: set[str] = set()
 # Kolom yang ditambahkan setelah tabel pertama kali dibuat: (tabel, kolom, definisi).
 KOLOM_BARU = [
+    ("produk", "kategori", "TEXT NOT NULL DEFAULT ''"),
+    ("produk", "deskripsi", "TEXT NOT NULL DEFAULT ''"),
     ("pesanan", "status", "TEXT NOT NULL DEFAULT 'diterima'"),
     ("pesanan", "meja", "INTEGER"),
     ("pelanggan", "meja", "INTEGER"),

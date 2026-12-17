@@ -18,18 +18,19 @@ cookie sesi tetap satu origin.
 
 | File | Isi |
 |---|---|
-| `api/main.py` | API web chat: `POST /api/chat`, `GET`/`POST /api/meja`, `POST /api/reset`, `GET /api/health` |
+| `api/main.py` | API web chat: `POST /api/chat`, `GET /api/menu`, `GET`/`POST /api/meja`, `POST /api/reset`, `GET /api/health` |
 | `api/web_chat.py` | Sesi, batas pemakaian, panggilan agent |
 | `api/llm.py` | Agent loop dan panggilan Gemini (model `gemini-3.5-flash-lite`) |
 | `api/toko.py` | Aturan pesanan dan tools |
-| `api/db.py` | Koneksi SQLite atau PostgreSQL, skema, produk contoh |
+| `api/db.py` | Koneksi SQLite atau PostgreSQL, skema, 14 menu awal |
 | `api/faq.md` | FAQ toko (mulai ulang server sesudah diedit) |
 | `api/webhook.py` | Server webhook WhatsApp dan worker |
 | `api/wa.py`, `api/antrian.py` | Signature dan pesan WhatsApp; antrian, anti duplikat, batas pesan |
 | `api/agent.py` | Chat terminal |
 | `api/admin.py` | Admin terminal: eskalasi dan status pesanan |
 | `web/app/page.tsx` | Halaman chat |
-| `web/components/` | Gelembung chat, jejak tool, pemilih meja |
+| `web/components/` | Menu bergambar (`DaftarMenu`, `KartuMenu`, `DetailMenu`, `GambarMenu`), chat, pemilih meja |
+| `web/lib/visual-menu.ts` | Cara menggambar tiap menu dan warna kategori |
 | `web/lib/api.ts` | Pemanggil API |
 
 ## Menjalankan di lokal
@@ -78,6 +79,17 @@ Chat terminal tidak menyimpan data (database di memori).
 
 Tools: `cek_produk`, `cari_produk`, `siapkan_pesanan`, `konfirmasi_pesanan`, `cek_status_pesanan`,
 `pilih_meja`, `eskalasi_ke_admin`. Agent hanya membuat draf; pesanan disimpan setelah pelanggan membalas setuju.
+
+### Menu
+
+14 menu dalam tiga kategori (kopi, non-kopi, makanan), diisi otomatis dari `PRODUK_AWAL` di `api/db.py`.
+Menu baru ditambahkan ke database yang sudah ada; harga dan stok menu lama tidak ditimpa.
+
+Di web, menu tampil sebagai kartu bergambar di samping chat (tab "Menu" di HP). Gambarnya ilustrasi
+SVG buatan sendiri, bukan foto: uap naik dari minuman panas, es mengapung di minuman dingin, kartu
+miring mengikuti kursor, dan gambar membesar saat disorot. Klik kartu untuk melihat deskripsi, stok,
+dan memilih jumlah. Tombol "Pesan" mengirim pesan ke agent, jadi pesanan tetap lewat draf dan
+konfirmasi "ya" seperti biasa. Menu baru tanpa ilustrasi khusus memakai gambar cangkir bawaan.
 
 ### Nomor meja
 

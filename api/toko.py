@@ -97,9 +97,15 @@ class Toko:
     def cari_produk(self, kata_kunci: str) -> dict:
         """Cari berdasarkan potongan nama. Kata kunci kosong menampilkan semua produk."""
         kunci = kata_kunci.strip().lower()
-        baris = self.conn.execute("SELECT nama, harga, stok FROM produk ORDER BY nama")
+        baris = self.conn.execute(
+            "SELECT nama, harga, stok, kategori, deskripsi FROM produk ORDER BY kategori, nama"
+        )
         return {
-            "produk": [{"nama": n, "harga": h, "stok": s} for n, h, s in baris if kunci in n]
+            "produk": [
+                {"nama": n, "harga": h, "stok": s, "kategori": k, "deskripsi": d}
+                for n, h, s, k, d in baris
+                if kunci in n or kunci == k
+            ]
         }
 
     def cek_status_pesanan(self) -> dict:
@@ -237,8 +243,13 @@ DEKLARASI_TOOLS = [
     _tool("konfirmasi_pesanan", "Simpan draf setelah pelanggan membalas setuju.", {}),
     _tool(
         "cari_produk",
-        "Cari produk atau tampilkan menu beserta harga dan stok.",
-        {"kata_kunci": {"type": "string", "description": "Potongan nama; kosong untuk semua"}},
+        "Cari produk atau tampilkan menu beserta harga, stok, kategori, dan deskripsi.",
+        {
+            "kata_kunci": {
+                "type": "string",
+                "description": "Potongan nama, atau kategori (kopi, non-kopi, makanan); kosong untuk semua",
+            }
+        },
     ),
     _tool("cek_status_pesanan", "Lihat pesanan terakhir pelanggan ini beserta statusnya.", {}),
     _tool(

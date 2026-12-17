@@ -75,6 +75,11 @@ def chat(pesan: Pesan, response: Response, sesi: str | None = Cookie(default=Non
     return dengan_db(lambda conn: web_chat.balas(conn, app.state.client, sesi, pesan.teks))
 
 
+@app.get("/api/menu")
+def menu():
+    return dengan_db(web_chat.menu)
+
+
 class PilihMeja(BaseModel):
     nomor: int
 

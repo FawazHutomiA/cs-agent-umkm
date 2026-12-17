@@ -1,25 +1,31 @@
 "use client";
 
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import DaftarMenu from "@/components/DaftarMenu";
+import DetailMenu from "@/components/DetailMenu";
 import Gelembung from "@/components/Gelembung";
 import JejakTool from "@/components/JejakTool";
 import PilihMeja from "@/components/PilihMeja";
 import { api } from "@/lib/api";
-import type { BalasanChat, HasilPilihMeja, InfoMeja, Jejak, Pesan } from "@/lib/types";
+import type { BalasanChat, HasilPilihMeja, InfoMeja, Jejak, Pesan, Produk } from "@/lib/types";
+import { judul } from "@/lib/visual-menu";
 
 const MAKS_PANJANG = 500; // sama dengan web_chat.MAKS_PANJANG di backend
-const CONTOH = ["Menu apa saja yang ada?", "Pesan 2 kopi susu", "Saya di meja 3"];
+const CONTOH = ["Rekomendasi kopi yang tidak pahit?", "Ada makanan apa?", "Saya di meja 3"];
 
-/** Meja yang dipilih lewat chat, dan apakah pesanan baru dibuat tanpa meja. */
+/** Meja yang dipilih lewat chat, apakah pesanan baru dibuat tanpa meja, dan apakah stok berubah. */
 function bacaJejak(jejak: Jejak[]) {
   let meja: number | null = null;
   let pesananTanpaMeja = false;
+  let pesananDibuat = false;
   for (const j of jejak) {
     if (j.tool === "pilih_meja" && typeof j.hasil.meja === "number") meja = j.hasil.meja;
-    if (j.tool === "konfirmasi_pesanan" && j.hasil.status === "pesanan dibuat" && j.hasil.meja == null)
-      pesananTanpaMeja = true;
+    if (j.tool === "konfirmasi_pesanan" && j.hasil.status === "pesanan dibuat") {
+      pesananDibuat = true;
+      if (j.hasil.meja == null) pesananTanpaMeja = true;
+    }
   }
-  return { meja, pesananTanpaMeja };
+  return { meja, pesananTanpaMeja, pesananDibuat };
 }
 
 export default function Beranda() {
@@ -29,17 +35,31 @@ export default function Beranda() {
   const [meja, setMeja] = useState<number | null>(null);
   const [jumlahMeja, setJumlahMeja] = useState(12);
   const [panelMeja, setPanelMeja] = useState(false);
+  const [menu, setMenu] = useState<Produk[] | null>(null);
+  const [menuGagal, setMenuGagal] = useState(false);
+  const [detail, setDetail] = useState<Produk | null>(null);
+  const [tab, setTab] = useState<"menu" | "chat">("menu"); // hanya berpengaruh di layar kecil
   const akhir = useRef<HTMLDivElement>(null);
   const kolom = useRef<HTMLInputElement>(null);
 
+  const muatMenu = useCallback(() => {
+    api<{ produk: Produk[] }>("/api/menu")
+      .then((d) => {
+        setMenu(d.produk);
+        setMenuGagal(false);
+      })
+      .catch(() => setMenuGagal(true));
+  }, []);
+
   useEffect(() => {
+    muatMenu();
     api<InfoMeja>("/api/meja")
       .then((d) => {
         setMeja(d.meja);
         setJumlahMeja(d.jumlah_meja);
       })
       .catch(() => {}); // meja tetap bisa dipilih; error tampil saat memilih
-  }, []);
+  }, [muatMenu]);
 
   useEffect(() => {
     akhir.current?.scrollIntoView({ block: "end" });
@@ -50,15 +70,17 @@ export default function Beranda() {
   async function kirim(isi: string) {
     isi = isi.trim();
     if (!isi || sibuk) return;
+    setTab("chat");
     setPesan((p) => [...p, { dari: "saya", teks: isi }]);
     setTeks("");
     setSibuk(true);
     try {
       const data = await api<BalasanChat>("/api/chat", "POST", { teks: isi });
       setPesan((p) => [...p, { dari: "cs", teks: data.balasan, jejak: data.jejak }]);
-      const { meja: mejaBaru, pesananTanpaMeja } = bacaJejak(data.jejak);
+      const { meja: mejaBaru, pesananTanpaMeja, pesananDibuat } = bacaJejak(data.jejak);
       if (mejaBaru !== null) setMeja(mejaBaru);
       if (pesananTanpaMeja && mejaBaru === null) setPanelMeja(true);
+      if (pesananDibuat) muatMenu(); // stok berkurang
     } catch (e) {
       sistem(`Gagal: ${(e as Error).message}`);
     } finally {
@@ -99,19 +121,25 @@ export default function Beranda() {
     kirim(teks);
   }
 
+  const tabKelas = (aktif: boolean) =>
+    `flex-1 rounded-lg py-1.5 text-sm font-medium ${aktif ? "bg-kartu shadow-sm" : "text-redup"}`;
+
   return (
-    <main className="mx-auto flex h-dvh max-w-2xl flex-col gap-3 p-4">
+    <main className="mx-auto flex h-dvh max-w-6xl flex-col gap-3 p-4">
       <header className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-xl bg-aksen text-xl text-di-aksen">
             ☕
           </span>
-          <h1 className="truncate text-lg font-semibold">Kopi Kita · CS Agent</h1>
+          <h1 className="truncate text-lg font-semibold">Kopi Kita</h1>
         </div>
         <div className="flex shrink-0 gap-2">
           <button
             type="button"
-            onClick={() => setPanelMeja((b) => !b)}
+            onClick={() => {
+              setPanelMeja((b) => !b);
+              setTab("chat");
+            }}
             disabled={sibuk}
             aria-expanded={panelMeja}
             className={`rounded-xl px-3 py-2 text-sm font-medium disabled:opacity-50 ${
@@ -131,80 +159,106 @@ export default function Beranda() {
         </div>
       </header>
 
-      <p className="text-sm text-redup">
+      <p className="text-xs text-redup">
         Demo portofolio. Jangan masukkan data pribadi: isi chat diproses Gemini API dan dapat ditinjau.
         Untuk usia 18 tahun ke atas.
       </p>
 
-      {panelMeja && (
-        <PilihMeja
-          jumlah={jumlahMeja}
-          terpilih={meja}
-          sibuk={sibuk}
-          onPilih={pilihMeja}
-          onTutup={() => setPanelMeja(false)}
-        />
-      )}
-
-      <div className="flex flex-1 flex-col gap-2 overflow-y-auto" aria-live="polite">
-        {pesan.length === 0 && !panelMeja && (
-          <div className="m-auto flex flex-col items-center gap-3 text-center text-redup">
-            <p>
-              {meja
-                ? `Anda di meja ${meja}. Tanya menu atau langsung pesan.`
-                : "Pilih nomor meja dulu, atau langsung pesan dan pilih meja nanti."}
-            </p>
-            {!meja && (
-              <button
-                type="button"
-                onClick={() => setPanelMeja(true)}
-                className="rounded-xl bg-aksen px-4 py-2 font-medium text-di-aksen hover:bg-aksen-tua"
-              >
-                Pilih nomor meja
-              </button>
-            )}
-            <div className="flex flex-wrap justify-center gap-2">
-              {CONTOH.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  onClick={() => kirim(c)}
-                  className="rounded-full border border-garis bg-kartu px-3 py-1.5 text-sm text-teks hover:border-aksen"
-                >
-                  {c}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-        {pesan.map((p, i) => (
-          <div key={i} className="flex flex-col gap-1">
-            {p.dari === "cs" && <JejakTool jejak={p.jejak} />}
-            <Gelembung pesan={p} />
-          </div>
-        ))}
-        {sibuk && <Gelembung pesan={{ dari: "sistem", teks: "Mengetik…" }} />}
-        <div ref={akhir} />
+      <div className="flex gap-1 rounded-xl bg-garis/60 p-1 lg:hidden" role="tablist">
+        <button role="tab" aria-selected={tab === "menu"} onClick={() => setTab("menu")} className={tabKelas(tab === "menu")}>
+          Menu
+        </button>
+        <button role="tab" aria-selected={tab === "chat"} onClick={() => setTab("chat")} className={tabKelas(tab === "chat")}>
+          Chat{pesan.length > 0 ? ` (${pesan.filter((p) => p.dari !== "sistem").length})` : ""}
+        </button>
       </div>
 
-      <form onSubmit={onSubmit} className="flex gap-2">
-        <input
-          ref={kolom}
-          value={teks}
-          onChange={(e) => setTeks(e.target.value)}
-          maxLength={MAKS_PANJANG}
-          placeholder="Contoh: pesan 1 americano"
-          autoComplete="off"
-          aria-label="Pesan"
-          className="min-w-0 flex-1 rounded-xl border border-redup/50 bg-kartu px-3 py-2.5 outline-none focus:border-aksen"
+      <div className="grid min-h-0 flex-1 gap-5 lg:grid-cols-[1fr_400px]">
+        <div className={`${tab === "menu" ? "flex" : "hidden"} min-h-0 flex-col lg:flex`}>
+          <DaftarMenu produk={menu} gagal={menuGagal} onBuka={setDetail} />
+        </div>
+
+        <div className={`${tab === "chat" ? "flex" : "hidden"} min-h-0 flex-col gap-3 lg:flex lg:border-l lg:border-garis lg:pl-5`}>
+          {panelMeja && (
+            <PilihMeja
+              jumlah={jumlahMeja}
+              terpilih={meja}
+              sibuk={sibuk}
+              onPilih={pilihMeja}
+              onTutup={() => setPanelMeja(false)}
+            />
+          )}
+
+          <div className="flex flex-1 flex-col gap-2 overflow-y-auto" aria-live="polite">
+            {pesan.length === 0 && !panelMeja && (
+              <div className="m-auto flex flex-col items-center gap-3 text-center text-redup">
+                <p>
+                  {meja
+                    ? `Anda di meja ${meja}. Pilih menu atau tanya di sini.`
+                    : "Pilih menu di samping, atau tanya CS di sini. Nomor meja bisa dipilih sebelum atau sesudah pesan."}
+                </p>
+                {!meja && (
+                  <button
+                    type="button"
+                    onClick={() => setPanelMeja(true)}
+                    className="rounded-xl bg-aksen px-4 py-2 font-medium text-di-aksen hover:bg-aksen-tua"
+                  >
+                    Pilih nomor meja
+                  </button>
+                )}
+                <div className="flex flex-wrap justify-center gap-2">
+                  {CONTOH.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => kirim(c)}
+                      className="rounded-full border border-garis bg-kartu px-3 py-1.5 text-sm text-teks hover:border-aksen"
+                    >
+                      {c}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {pesan.map((p, i) => (
+              <div key={i} className="flex flex-col gap-1">
+                {p.dari === "cs" && <JejakTool jejak={p.jejak} />}
+                <Gelembung pesan={p} />
+              </div>
+            ))}
+            {sibuk && <Gelembung pesan={{ dari: "sistem", teks: "Mengetik…" }} />}
+            <div ref={akhir} />
+          </div>
+
+          <form onSubmit={onSubmit} className="flex gap-2">
+            <input
+              ref={kolom}
+              value={teks}
+              onChange={(e) => setTeks(e.target.value)}
+              maxLength={MAKS_PANJANG}
+              placeholder="Contoh: pesan 1 americano"
+              autoComplete="off"
+              aria-label="Pesan"
+              className="min-w-0 flex-1 rounded-xl border border-redup/50 bg-kartu px-3 py-2.5 outline-none focus:border-aksen"
+            />
+            <button
+              disabled={sibuk || !teks.trim()}
+              className="rounded-xl bg-aksen px-4 py-2.5 font-medium text-di-aksen hover:bg-aksen-tua disabled:opacity-50"
+            >
+              Kirim
+            </button>
+          </form>
+        </div>
+      </div>
+
+      {detail && (
+        <DetailMenu
+          produk={detail}
+          sibuk={sibuk}
+          onTutup={() => setDetail(null)}
+          onPesan={(jumlah) => kirim(`Pesan ${jumlah} ${judul(detail.nama)}`)}
         />
-        <button
-          disabled={sibuk || !teks.trim()}
-          className="rounded-xl bg-aksen px-4 py-2.5 font-medium text-di-aksen hover:bg-aksen-tua disabled:opacity-50"
-        >
-          Kirim
-        </button>
-      </form>
+      )}
     </main>
   );
 }

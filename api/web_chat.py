@@ -78,3 +78,13 @@ def pilih_meja(conn, sesi: str, nomor: int) -> dict:
     if "error" in hasil:
         raise Ditolak(400, hasil["error"])
     return {"meja": hasil["meja"], "pesanan_aktif_dipindah": hasil["pesanan_aktif_dipindah"]}
+
+
+def menu(conn) -> dict:
+    """Seluruh menu untuk tampilan bergambar. Tidak butuh sesi dan tidak memakai LLM."""
+    baris = conn.execute(
+        "SELECT nama, harga, stok, kategori, deskripsi FROM produk ORDER BY "
+        "CASE kategori WHEN 'kopi' THEN 0 WHEN 'non-kopi' THEN 1 ELSE 2 END, harga, nama"
+    )
+    kolom = ("nama", "harga", "stok", "kategori", "deskripsi")
+    return {"produk": [dict(zip(kolom, b)) for b in baris]}

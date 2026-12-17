@@ -34,3 +34,28 @@ body {
   background: var(--color-latar);
   color: var(--color-teks);
 }
+
+/* Ilustrasi menu: uap naik, es mengapung, tetesan kopi. Dimatikan jika pengguna memilih kurangi gerak. */
+@keyframes uap {
+  0% { transform: translateY(6px); opacity: 0; }
+  40% { opacity: 0.8; }
+  100% { transform: translateY(-16px); opacity: 0; }
+}
+@keyframes apung {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+@keyframes tetes {
+  0% { transform: translateY(-4px); opacity: 0; }
+  30% { opacity: 1; }
+  100% { transform: translateY(14px); opacity: 0; }
+}
+.uap path { animation: uap 3s ease-in-out infinite; transform-box: fill-box; }
+.es rect { animation: apung 3.2s ease-in-out infinite; transform-box: fill-box; }
+.tetes { animation: tetes 1.4s ease-in infinite; }
+.kartu-menu:hover .uap path { animation-duration: 1.8s; }
+.kartu-menu:hover .es rect { animation-duration: 1.6s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .uap path, .es rect, .tetes { animation: none; }
+}
