@@ -40,7 +40,8 @@ Backend (sekali saja):
 cd api && python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt && cp -n .env.example .env
 ```
 
-Isi `GEMINI_API_KEY` di `api/.env` lewat editor. Untuk web chat, variabel WhatsApp boleh kosong.
+Isi `GEMINI_API_KEY` dan `DATABASE_URL` (connection string Neon, sama dengan di Vercel) di `api/.env`
+lewat editor. Untuk web chat, variabel WhatsApp boleh kosong.
 
 Frontend (sekali saja):
 
@@ -61,7 +62,9 @@ Windows (PowerShell): ganti `.venv/bin/python` dengan `.\.venv\Scripts\python` d
 `Copy-Item .env.example .env` (sekali saja, agar `.env` yang sudah terisi tidak tertimpa).
 
 Batas: 500 karakter per pesan, 20 pesan per jam per sesi, 200 pesan per hari untuk semua pengunjung.
-Data web chat disimpan di `api/web.db`, terpisah dari WhatsApp. Stok dipakai bersama oleh semua pengunjung.
+Data web chat disimpan di database `DATABASE_URL`, jadi lokal dan produksi memakai data yang sama: pesanan
+dan stok dari laptop langsung terlihat di demo online. Jika `DATABASE_URL` kosong, dipakai SQLite `api/web.db`.
+WhatsApp memakai SQLite sendiri (`toko.db`). Stok dipakai bersama oleh semua pengunjung.
 
 ## Chat di terminal
 
@@ -91,19 +94,19 @@ Nanti tiap meja bisa diberi QR yang langsung mengisi nomornya; untuk sekarang no
 Eskalasi hanya dicatat di database. Belum ada notifikasi, dan bot tetap membalas.
 
 ```bash
-cd api && .venv/bin/python admin.py web.db
+cd api && .venv/bin/python admin.py
 ```
 
 ```bash
-cd api && .venv/bin/python admin.py web.db status 1 siap
+cd api && .venv/bin/python admin.py status 1 siap
 ```
 
 ```bash
-cd api && .venv/bin/python admin.py web.db tutup 1
+cd api && .venv/bin/python admin.py tutup 1
 ```
 
-Untuk data WhatsApp ganti `web.db` dengan `toko.db`. Untuk database Neon set `CS_DATABASE_URL`, lalu
-`.venv/bin/python admin.py postgres`.
+`admin.py` membaca `DATABASE_URL` dari `api/.env`, jadi perintah di atas mengubah data produksi.
+Untuk data WhatsApp jalankan dengan `DATABASE_URL= WEB_DB_PATH=toko.db`.
 
 ## Tes (tanpa API key)
 
@@ -111,7 +114,9 @@ Untuk data WhatsApp ganti `web.db` dengan `toko.db`. Untuk database Neon set `CS
 cd api && .venv/bin/python -m unittest -v
 ```
 
-Tes PostgreSQL asli dilewati kecuali `CS_TEST_DATABASE_URL` (koneksi unpooled) diisi.
+Tes tidak membaca `api/.env` dan memakai SQLite sementara, jadi aman dijalankan walaupun `DATABASE_URL`
+berisi database produksi. Tes PostgreSQL asli dilewati kecuali `CS_TEST_DATABASE_URL` (koneksi unpooled,
+sebaiknya database terpisah) diisi.
 
 ## Deploy ke Vercel (dua project dari satu repository)
 

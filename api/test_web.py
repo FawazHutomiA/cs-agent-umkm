@@ -59,7 +59,8 @@ class TesHttp(unittest.TestCase):
     def test_alur_http(self):
         palsu = ClientPalsu(teks("Halo!"))
         with tempfile.TemporaryDirectory() as folder:
-            env = {"WEB_DB_PATH": os.path.join(folder, "w.db"), "GEMINI_API_KEY": "palsu"}
+            # DATABASE_URL dikosongkan agar tes tidak pernah menyentuh database produksi.
+            env = {"WEB_DB_PATH": os.path.join(folder, "w.db"), "DATABASE_URL": "", "GEMINI_API_KEY": "palsu"}
             with mock.patch.dict(os.environ, env), mock.patch.object(main, "buat_client", lambda: palsu):
                 with TestClient(main.app) as http:
                     self.assertEqual(http.get("/api/health").json(), {"ok": True})

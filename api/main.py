@@ -12,21 +12,10 @@ from fastapi import Cookie, FastAPI, HTTPException, Response
 from pydantic import BaseModel
 
 import web_chat
-from db import buka
+from db import alamat_db, buka
 from llm import buat_client
 
 kunci = threading.Lock()  # satu pesan diproses pada satu waktu (jalankan satu worker saja)
-
-
-def alamat_db() -> str:
-    """CS_DATABASE_URL, atau DATABASE_URL khusus di Vercel, selain itu file SQLite.
-
-    DATABASE_URL di komputer lokal diabaikan agar database proyek lain tidak terpakai.
-    """
-    url = os.getenv("CS_DATABASE_URL")
-    if not url and os.getenv("VERCEL"):
-        url = os.getenv("DATABASE_URL")
-    return url or os.getenv("WEB_DB_PATH", "web.db")
 
 
 @asynccontextmanager

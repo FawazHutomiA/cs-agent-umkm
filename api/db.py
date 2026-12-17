@@ -1,8 +1,9 @@
-"""Koneksi dan skema: SQLite untuk lokal, PostgreSQL (misalnya Neon) untuk Vercel.
+"""Koneksi dan skema: PostgreSQL Neon (DATABASE_URL) di lokal dan Vercel, SQLite untuk tes.
 
 SQL di proyek ini ditulis dengan placeholder "?". Antrian WhatsApp (antrian.py) hanya SQLite.
 """
 
+import os
 import sqlite3
 
 SKEMA = """
@@ -101,6 +102,14 @@ def siapkan_postgres(conn: Postgres) -> None:
         conn.execute("SELECT pg_advisory_xact_lock(74120)")  # cegah dua instance membuat tabel
         conn.execute(skema_postgres())
         conn.executemany(ISI_PRODUK, PRODUK_AWAL)
+
+
+def alamat_db() -> str:
+    """DATABASE_URL (PostgreSQL Neon), di Vercel maupun di komputer lokal lewat api/.env.
+
+    Jika kosong, file SQLite di WEB_DB_PATH (bawaan web.db); dipakai tes dengan DATABASE_URL="".
+    """
+    return os.getenv("DATABASE_URL") or os.getenv("WEB_DB_PATH", "web.db")
 
 
 def buka(path: str = ":memory:"):

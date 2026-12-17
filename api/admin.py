@@ -1,16 +1,16 @@
 """Alat admin di terminal.
 
-python admin.py web.db                      daftar eskalasi terbuka dan pesanan terakhir
-python admin.py web.db tutup 1              tutup eskalasi nomor 1
-python admin.py web.db status 1 siap        ubah status pesanan ORD-001
+python admin.py                   daftar eskalasi terbuka dan pesanan terakhir
+python admin.py tutup 1           tutup eskalasi nomor 1
+python admin.py status 1 siap     ubah status pesanan ORD-001
 
-Ganti web.db dengan "postgres" untuk memakai database di variabel CS_DATABASE_URL.
+Database mengikuti DATABASE_URL (dari api/.env atau terminal), atau WEB_DB_PATH/web.db.
 """
 
-import os
 import sys
+from pathlib import Path
 
-from db import buka
+from db import alamat_db, buka
 
 STATUS_PESANAN = ("diterima", "diproses", "siap", "selesai", "dibatalkan")
 
@@ -47,14 +47,12 @@ def ringkasan(conn) -> str:
     return "\n".join(baris)
 
 
-def main(argumen: list[str]) -> None:
-    if argumen[:1] == ["postgres"]:
-        alamat = os.getenv("CS_DATABASE_URL") or sys.exit("CS_DATABASE_URL belum diset")
-    elif argumen and os.path.isfile(argumen[0]):
-        alamat = argumen[0]
-    else:
-        sys.exit("Sebutkan file database yang sudah ada, misalnya: python admin.py web.db")
-    conn, sisa = buka(alamat), argumen[1:]
+def main(sisa: list[str]) -> None:
+    from dotenv import load_dotenv  # di sini, bukan saat import, agar tes tidak ikut membaca .env
+
+    # Baca api/.env (DATABASE_URL produksi). Variabel yang sudah diset di terminal tetap menang.
+    load_dotenv(Path(__file__).with_name(".env"))
+    conn = buka(alamat_db())
     if not sisa:
         print(ringkasan(conn))
     elif len(sisa) == 2 and sisa[0] == "tutup" and sisa[1].isdigit():
