@@ -6,7 +6,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 
 from llm import PESAN_GAGAL, jawab
-from toko import Toko
+from toko import JUMLAH_MEJA, Toko
 
 MAKS_PANJANG = 500
 MAKS_PER_SESI_PER_JAM = 20
@@ -64,3 +64,17 @@ def balas(conn, client, sesi: str, teks: str) -> dict:
         log.exception("Agent gagal pada web chat")
         balasan = PESAN_GAGAL
     return {"balasan": balasan, "jejak": jejak}
+
+
+def info_meja(conn, sesi: str | None) -> dict:
+    """Meja yang sedang dipilih sesi ini (None jika belum) dan jumlah meja di toko."""
+    meja = Toko(conn, sesi).meja() if sesi else None
+    return {"meja": meja, "jumlah_meja": JUMLAH_MEJA}
+
+
+def pilih_meja(conn, sesi: str, nomor: int) -> dict:
+    """Dipilih langsung dari tombol di layar, tanpa lewat agent (tidak memakai kuota LLM)."""
+    hasil = Toko(conn, sesi).pilih_meja(nomor)
+    if "error" in hasil:
+        raise Ditolak(400, hasil["error"])
+    return {"meja": hasil["meja"], "pesanan_aktif_dipindah": hasil["pesanan_aktif_dipindah"]}

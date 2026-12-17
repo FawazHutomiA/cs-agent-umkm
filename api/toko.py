@@ -8,6 +8,8 @@ from db import buka
 SETUJU = {"ya", "iya", "yes", "ok", "oke", "okay", "betul", "benar", "setuju", "lanjut", "jadi", "gas"}
 BATAL = {"tidak", "nggak", "enggak", "gak", "ga", "jangan", "batal", "bukan", "belum"}
 MAKS_GILIRAN_RIWAYAT = 10
+JUMLAH_MEJA = 12  # meja bernomor 1 sampai JUMLAH_MEJA
+STATUS_AKTIF = ("diterima", "diproses", "siap")  # pesanan yang belum selesai atau dibatalkan
 
 
 class Toko:
@@ -45,10 +47,34 @@ class Toko:
 
     def daftar_pesanan(self) -> list:
         baris = self.conn.execute(
-            "SELECT id, nama, jumlah, total FROM pesanan WHERE pelanggan = ? ORDER BY id",
+            "SELECT id, nama, jumlah, total, meja FROM pesanan WHERE pelanggan = ? ORDER BY id",
             (self.pelanggan,),
         )
-        return [{"id": f"ORD-{i:03d}", "nama": n, "jumlah": j, "total": t} for i, n, j, t in baris]
+        return [
+            {"id": f"ORD-{i:03d}", "nama": n, "jumlah": j, "total": t, "meja": m}
+            for i, n, j, t, m in baris
+        ]
+
+    def meja(self) -> int | None:
+        return self._kolom("meja")
+
+    def pilih_meja(self, nomor: int) -> dict:
+        """Simpan nomor meja pelanggan dan pasang ke pesanannya yang masih aktif.
+
+        Bisa dipanggil sebelum atau sesudah memesan; pindah meja juga memindahkan pesanan aktif.
+        """
+        sah = isinstance(nomor, (int, float)) and not isinstance(nomor, bool)
+        if not sah or nomor != int(nomor) or not 1 <= nomor <= JUMLAH_MEJA:
+            return {"error": f"Nomor meja harus angka 1 sampai {JUMLAH_MEJA}"}
+        nomor = int(nomor)
+        tanda =", ".join("?" * len(STATUS_AKTIF))
+        with self.conn:
+            self.conn.execute("UPDATE pelanggan SET meja = ? WHERE id = ?", (nomor, self.pelanggan))
+            ubah = self.conn.execute(
+                f"UPDATE pesanan SET meja = ? WHERE pelanggan = ? AND status IN ({tanda})",
+                (nomor, self.pelanggan, *STATUS_AKTIF),
+            )
+        return {"status": "meja dipilih", "meja": nomor, "pesanan_aktif_dipindah": ubah.rowcount}
 
     def catat_pesan_pelanggan(self, teks: str) -> None:
         """Dipanggil kode aplikasi (bukan model) untuk tiap pesan pelanggan."""
@@ -79,15 +105,16 @@ class Toko:
     def cek_status_pesanan(self) -> dict:
         """Hanya pesanan milik pelanggan ini; tidak menerima ID dari model."""
         baris = self.conn.execute(
-            "SELECT id, nama, jumlah, total, status FROM pesanan "
+            "SELECT id, nama, jumlah, total, status, meja FROM pesanan "
             "WHERE pelanggan = ? ORDER BY id DESC LIMIT 5",
             (self.pelanggan,),
         )
         return {
+            "meja_dipilih": self.meja(),
             "pesanan": [
-                {"id": f"ORD-{i:03d}", "nama": n, "jumlah": j, "total": t, "status": s}
-                for i, n, j, t, s in baris
-            ]
+                {"id": f"ORD-{i:03d}", "nama": n, "jumlah": j, "total": t, "status": s, "meja": m}
+                for i, n, j, t, s, m in baris
+            ],
         }
 
     def eskalasi_ke_admin(self, alasan: str) -> dict:
@@ -126,7 +153,7 @@ class Toko:
         draf = {"nama": p["nama"], "jumlah": jumlah, "total": p["harga"] * jumlah}
         with self.conn:
             self._set_draf({**draf, "giliran": self._kolom("giliran")})
-        return {"status": "menunggu konfirmasi pelanggan", **draf}
+        return {"status": "menunggu konfirmasi pelanggan", **draf, "meja": self.meja()}
 
     def konfirmasi_pesanan(self) -> dict:
         """Guardrail: hanya jalan jika pelanggan menyetujui SETELAH draf dibuat."""
@@ -152,18 +179,23 @@ class Toko:
             )
             if kurangi.rowcount == 0:
                 return {"error": "Stok sudah berubah dan tidak cukup"}
+            meja = self.meja()
             nomor = self.conn.execute(
-                "INSERT INTO pesanan (pelanggan, nama, jumlah, total) VALUES (?, ?, ?, ?) "
+                "INSERT INTO pesanan (pelanggan, nama, jumlah, total, meja) VALUES (?, ?, ?, ?, ?) "
                 "RETURNING id",
-                (self.pelanggan, draf["nama"], draf["jumlah"], draf["total"]),
+                (self.pelanggan, draf["nama"], draf["jumlah"], draf["total"], meja),
             ).fetchall()[0][0]
-        return {
+        hasil = {
             "status": "pesanan dibuat",
             "id": f"ORD-{nomor:03d}",
             "nama": draf["nama"],
             "jumlah": draf["jumlah"],
             "total": draf["total"],
+            "meja": meja,
         }
+        if meja is None:
+            hasil["catatan"] = "Meja belum dipilih. Minta pelanggan memilih nomor meja."
+        return hasil
 
     def jalankan(self, nama_tool: str, argumen: dict) -> dict:
         """Satu-satunya pintu pemanggilan tool dari agent."""
@@ -174,6 +206,7 @@ class Toko:
             "cari_produk": self.cari_produk,
             "cek_status_pesanan": self.cek_status_pesanan,
             "eskalasi_ke_admin": self.eskalasi_ke_admin,
+            "pilih_meja": self.pilih_meja,
         }
         if nama_tool not in tools:
             return {"error": f"Tool tidak dikenal: {nama_tool}"}
@@ -208,6 +241,12 @@ DEKLARASI_TOOLS = [
         {"kata_kunci": {"type": "string", "description": "Potongan nama; kosong untuk semua"}},
     ),
     _tool("cek_status_pesanan", "Lihat pesanan terakhir pelanggan ini beserta statusnya.", {}),
+    _tool(
+        "pilih_meja",
+        "Simpan nomor meja pelanggan; pesanan aktifnya ikut diantar ke meja ini. "
+        "Panggil hanya jika pelanggan menyebut nomor mejanya sendiri.",
+        {"nomor": {"type": "integer", "description": f"Nomor meja 1 sampai {JUMLAH_MEJA}"}},
+    ),
     _tool(
         "eskalasi_ke_admin",
         "Teruskan ke admin manusia: komplain, refund, minta bicara dengan orang, "

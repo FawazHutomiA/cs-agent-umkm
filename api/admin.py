@@ -39,10 +39,11 @@ def ringkasan(conn) -> str:
     ):
         baris.append(f"  #{n} [{dibuat} UTC] {alasan!r}")
     baris.append("Pesanan terakhir:")
-    for n, nama, jumlah, total, status in conn.execute(
-        "SELECT id, nama, jumlah, total, status FROM pesanan ORDER BY id DESC LIMIT 20"
+    for n, nama, jumlah, total, status, meja in conn.execute(
+        "SELECT id, nama, jumlah, total, status, meja FROM pesanan ORDER BY id DESC LIMIT 20"
     ):
-        baris.append(f"  ORD-{n:03d} {jumlah} x {nama} Rp{total} ({status})")
+        tempat = f"meja {meja}" if meja else "meja belum dipilih"
+        baris.append(f"  ORD-{n:03d} {jumlah} x {nama} Rp{total} ({status}, {tempat})")
     return "\n".join(baris)
 
 

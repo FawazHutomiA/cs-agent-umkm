@@ -18,7 +18,8 @@ CREATE TABLE IF NOT EXISTS pesanan (
     jumlah INTEGER NOT NULL,
     total INTEGER NOT NULL,
     dibuat TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    status TEXT NOT NULL DEFAULT 'diterima'
+    status TEXT NOT NULL DEFAULT 'diterima',
+    meja INTEGER
 );
 CREATE TABLE IF NOT EXISTS eskalasi (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -32,7 +33,8 @@ CREATE TABLE IF NOT EXISTS pelanggan (
     giliran INTEGER NOT NULL DEFAULT 0,
     pesan_terakhir TEXT NOT NULL DEFAULT '',
     draf TEXT,
-    riwayat TEXT NOT NULL DEFAULT '[]'
+    riwayat TEXT NOT NULL DEFAULT '[]',
+    meja INTEGER
 );
 CREATE TABLE IF NOT EXISTS kotak_masuk (
     id TEXT PRIMARY KEY,
@@ -47,10 +49,19 @@ CREATE TABLE IF NOT EXISTS kotak_masuk (
 PRODUK_AWAL = [("kopi susu", 18000, 12), ("americano", 15000, 8), ("roti bakar", 15000, 0)]
 ISI_PRODUK = "INSERT INTO produk (nama, harga, stok) VALUES (?, ?, ?) ON CONFLICT (nama) DO NOTHING"
 _sudah_disiapkan: set[str] = set()
+# Kolom yang ditambahkan setelah tabel pertama kali dibuat: (tabel, kolom, definisi).
+KOLOM_BARU = [
+    ("pesanan", "status", "TEXT NOT NULL DEFAULT 'diterima'"),
+    ("pesanan", "meja", "INTEGER"),
+    ("pelanggan", "meja", "INTEGER"),
+]
 
 
 def skema_postgres() -> str:
-    return SKEMA.replace(
+    tambahan = "".join(
+        f"ALTER TABLE {t} ADD COLUMN IF NOT EXISTS {k} {d};\n" for t, k, d in KOLOM_BARU
+    )
+    return (SKEMA + tambahan).replace(
         "INTEGER PRIMARY KEY AUTOINCREMENT", "INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY"
     ).replace(
         "DEFAULT CURRENT_TIMESTAMP",
@@ -107,10 +118,11 @@ def buka(path: str = ":memory:"):
     conn = sqlite3.connect(path, timeout=10)
     conn.execute("PRAGMA journal_mode=WAL")
     conn.executescript(SKEMA)
-    # Database lama (sebelum ada status pesanan) ditambah kolomnya.
-    if "status" not in [k[1] for k in conn.execute("PRAGMA table_info(pesanan)")]:
-        with conn:
-            conn.execute("ALTER TABLE pesanan ADD COLUMN status TEXT NOT NULL DEFAULT 'diterima'")
+    # Database lama ditambah kolom yang belum ada.
+    for tabel, kolom, definisi in KOLOM_BARU:
+        if kolom not in [k[1] for k in conn.execute(f"PRAGMA table_info({tabel})")]:
+            with conn:
+                conn.execute(f"ALTER TABLE {tabel} ADD COLUMN {kolom} {definisi}")
     with conn:
         conn.executemany(ISI_PRODUK, PRODUK_AWAL)
     return conn

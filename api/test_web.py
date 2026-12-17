@@ -67,7 +67,14 @@ class TesHttp(unittest.TestCase):
                     self.assertEqual(r.json()["balasan"], "Halo!")
                     self.assertIn("HttpOnly", r.headers["set-cookie"])
                     self.assertEqual(http.post("/api/chat", json={"teks": " "}).status_code, 400)
+                    self.assertEqual(http.get("/api/meja").json(), {"meja": None, "jumlah_meja": 12})
+                    r = http.post("/api/meja", json={"nomor": 4})
+                    self.assertEqual(r.json(), {"meja": 4, "pesanan_aktif_dipindah": 0})
+                    self.assertEqual(http.get("/api/meja").json()["meja"], 4)
+                    self.assertEqual(http.post("/api/meja", json={"nomor": 99}).status_code, 400)
                     self.assertEqual(http.post("/api/reset").status_code, 200)
+                    http.cookies.clear()
+                    self.assertIsNone(http.get("/api/meja").json()["meja"])
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 # CS Agent UMKM
 
 CS agent untuk kedai kopi fiktif **Kopi Kita**: cek harga dan stok, buat draf pesanan, simpan
-setelah pelanggan setuju, dan eskalasi ke admin. Bisa dipakai lewat web chat, WhatsApp, atau
+setelah pelanggan setuju, antar ke nomor meja pelanggan, dan eskalasi ke admin. Bisa dipakai lewat web chat, WhatsApp, atau
 terminal. Proyek portofolio; seluruh data simulasi.
 
 **Demo:** https://cs-agent-umkm-web.vercel.app (API: https://cs-agent-umkm.vercel.app/api/health)
@@ -18,7 +18,7 @@ cookie sesi tetap satu origin.
 
 | File | Isi |
 |---|---|
-| `api/main.py` | API web chat: `POST /api/chat`, `POST /api/reset`, `GET /api/health` |
+| `api/main.py` | API web chat: `POST /api/chat`, `GET`/`POST /api/meja`, `POST /api/reset`, `GET /api/health` |
 | `api/web_chat.py` | Sesi, batas pemakaian, panggilan agent |
 | `api/llm.py` | Agent loop dan panggilan Gemini (model `gemini-3.5-flash-lite`) |
 | `api/toko.py` | Aturan pesanan dan tools |
@@ -29,7 +29,7 @@ cookie sesi tetap satu origin.
 | `api/agent.py` | Chat terminal |
 | `api/admin.py` | Admin terminal: eskalasi dan status pesanan |
 | `web/app/page.tsx` | Halaman chat |
-| `web/components/` | Gelembung chat dan jejak tool |
+| `web/components/` | Gelembung chat, jejak tool, pemilih meja |
 | `web/lib/api.ts` | Pemanggil API |
 
 ## Menjalankan di lokal
@@ -74,7 +74,19 @@ Chat terminal tidak menyimpan data (database di memori).
 ## Tools, FAQ, dan admin
 
 Tools: `cek_produk`, `cari_produk`, `siapkan_pesanan`, `konfirmasi_pesanan`, `cek_status_pesanan`,
-`eskalasi_ke_admin`. Agent hanya membuat draf; pesanan disimpan setelah pelanggan membalas setuju.
+`pilih_meja`, `eskalasi_ke_admin`. Agent hanya membuat draf; pesanan disimpan setelah pelanggan membalas setuju.
+
+### Nomor meja
+
+Pesanan diantar ke meja 1 sampai 12 (`JUMLAH_MEJA` di `api/toko.py`). Meja bisa dipilih kapan saja:
+
+- **Sebelum memesan:** tombol "Pilih meja" di web (langsung ke `POST /api/meja`, tanpa memakai kuota
+  Gemini), atau sebut di chat ("saya di meja 3") sehingga agent memanggil `pilih_meja`.
+- **Sesudah memesan:** pesanan tetap tersimpan tanpa meja. Agent lalu meminta nomor meja, dan web
+  membuka pemilih meja otomatis. Begitu dipilih, semua pesanan aktif (diterima, diproses, siap) ikut
+  memakai meja itu. Pindah meja juga memindahkan pesanan aktif.
+
+Nanti tiap meja bisa diberi QR yang langsung mengisi nomornya; untuk sekarang nomor dipilih manual.
 
 Eskalasi hanya dicatat di database. Belum ada notifikasi, dan bot tetap membalas.
 

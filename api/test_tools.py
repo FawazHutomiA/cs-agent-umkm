@@ -48,12 +48,45 @@ class TesToolsBaru(unittest.TestCase):
         self.assertIn("error", self.toko.eskalasi_ke_admin("  "))
 
     def test_semua_tool_terdaftar_bisa_dijalankan(self):
-        contoh = {"nama": "americano", "jumlah": 1, "kata_kunci": "", "alasan": "x"}
+        contoh = {"nama": "americano", "jumlah": 1, "kata_kunci": "", "alasan": "x", "nomor": 3}
         for tool in DEKLARASI_TOOLS:
             argumen = {k: contoh[k] for k in tool["parameters"]["properties"]}
             hasil = self.toko.jalankan(tool["name"], argumen)
             self.assertNotIn("Tool tidak dikenal", hasil.get("error", ""))
             self.assertNotIn("Argumen tidak valid", hasil.get("error", ""))
+
+    def test_meja_dipilih_sebelum_pesan(self):
+        self.assertEqual(self.toko.pilih_meja(5)["meja"], 5)
+        hasil = self.pesan(self.toko)
+        self.assertEqual(hasil["meja"], 5)
+        self.assertNotIn("catatan", hasil)
+        self.assertEqual(self.toko.cek_status_pesanan()["pesanan"][0]["meja"], 5)
+        self.assertIn("meja 5", admin.ringkasan(self.conn))
+
+    def test_meja_dipilih_sesudah_pesan(self):
+        hasil = self.pesan(self.toko)
+        self.assertIsNone(hasil["meja"])
+        self.assertIn("Meja belum dipilih", hasil["catatan"])
+        self.assertIn("meja belum dipilih", admin.ringkasan(self.conn))
+        self.assertEqual(self.toko.pilih_meja(7)["pesanan_aktif_dipindah"], 1)
+        self.assertEqual(self.toko.cek_status_pesanan()["pesanan"][0]["meja"], 7)
+
+    def test_pindah_meja_hanya_pesanan_aktif_milik_sendiri(self):
+        self.toko.pilih_meja(1)
+        self.pesan(self.toko)
+        self.pesan(self.toko)
+        admin.ubah_status(self.conn, 1, "selesai")
+        lain = Toko(self.conn, "b")
+        self.pesan(lain)
+        self.assertEqual(self.toko.pilih_meja(2)["pesanan_aktif_dipindah"], 1)
+        meja = {p["id"]: p["meja"] for p in self.toko.daftar_pesanan()}
+        self.assertEqual(meja, {"ORD-001": 1, "ORD-002": 2})
+        self.assertIsNone(lain.daftar_pesanan()[0]["meja"])
+
+    def test_nomor_meja_tidak_valid(self):
+        for nomor in (0, -1, 13, 2.5, "5", None, True):
+            self.assertIn("error", self.toko.jalankan("pilih_meja", {"nomor": nomor}), nomor)
+        self.assertIsNone(self.toko.meja())
 
     def test_faq_ada_di_system_prompt(self):
         self.assertIn("Jam buka", SYSTEM)

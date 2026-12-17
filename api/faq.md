@@ -1,5 +1,5 @@
 - Jam buka: setiap hari 08.00 sampai 21.00 WIB.
 - Alamat: Jalan Contoh No. 1 (alamat dummy).
-- Pembayaran: tunai atau QRIS saat pesanan diambil.
-- Pengambilan: ambil di toko. Belum ada layanan antar.
+- Pembayaran: tunai atau QRIS di kasir.
+- Penyajian: pesanan diantar ke meja sesuai nomor meja (meja 1 sampai 12). Belum ada layanan antar ke luar toko.
 - Pembatalan atau pengembalian uang: diputuskan admin.

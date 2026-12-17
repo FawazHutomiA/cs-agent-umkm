@@ -7,6 +7,10 @@ export type Jejak = {
 
 export type BalasanChat = { balasan: string; jejak: Jejak[] };
 
+export type InfoMeja = { meja: number | null; jumlah_meja: number };
+
+export type HasilPilihMeja = { meja: number; pesanan_aktif_dipindah: number };
+
 export type Pesan =
   | { dari: "saya"; teks: string }
   | { dari: "cs"; teks: string; jejak: Jejak[] }

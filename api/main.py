@@ -51,27 +51,55 @@ def health():
     return {"ok": True}
 
 
-@app.post("/api/chat")
-def chat(pesan: Pesan, response: Response, sesi: str | None = Cookie(default=None)):
-    if not web_chat.sesi_valid(sesi):
-        sesi = web_chat.sesi_baru()
-        response.set_cookie(
-            "sesi",
-            sesi,
-            httponly=True,
-            samesite="lax",
-            max_age=86400,
-            # aktif saat diakses lewat HTTPS
-            secure=bool(os.getenv("VERCEL")) or os.getenv("COOKIE_SECURE") == "1",
-        )
+def pastikan_sesi(sesi: str | None, response: Response) -> str:
+    """Pakai sesi dari cookie, atau buat sesi baru dan pasang cookie-nya."""
+    if web_chat.sesi_valid(sesi):
+        return sesi
+    sesi = web_chat.sesi_baru()
+    response.set_cookie(
+        "sesi",
+        sesi,
+        httponly=True,
+        samesite="lax",
+        max_age=86400,
+        # aktif saat diakses lewat HTTPS
+        secure=bool(os.getenv("VERCEL")) or os.getenv("COOKIE_SECURE") == "1",
+    )
+    return sesi
+
+
+def dengan_db(fungsi):
+    """Jalankan fungsi(conn) bergantian dengan permintaan lain; Ditolak menjadi error HTTP."""
     with kunci:
         conn = buka(alamat_db())
         try:
-            return web_chat.balas(conn, app.state.client, sesi, pesan.teks)
+            return fungsi(conn)
         except web_chat.Ditolak as e:
             raise HTTPException(e.kode, e.pesan) from e
         finally:
             conn.close()
+
+
+@app.post("/api/chat")
+def chat(pesan: Pesan, response: Response, sesi: str | None = Cookie(default=None)):
+    sesi = pastikan_sesi(sesi, response)
+    return dengan_db(lambda conn: web_chat.balas(conn, app.state.client, sesi, pesan.teks))
+
+
+class PilihMeja(BaseModel):
+    nomor: int
+
+
+@app.get("/api/meja")
+def meja(sesi: str | None = Cookie(default=None)):
+    sesi = sesi if web_chat.sesi_valid(sesi) else None
+    return dengan_db(lambda conn: web_chat.info_meja(conn, sesi))
+
+
+@app.post("/api/meja")
+def pilih_meja(data: PilihMeja, response: Response, sesi: str | None = Cookie(default=None)):
+    sesi = pastikan_sesi(sesi, response)
+    return dengan_db(lambda conn: web_chat.pilih_meja(conn, sesi, data.nomor))
 
 
 @app.post("/api/reset")
