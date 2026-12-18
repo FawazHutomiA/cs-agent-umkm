@@ -1,6 +1,6 @@
 # CS Agent UMKM
 
-CS agent untuk kedai kopi fiktif **Kopi Kita**: cek harga dan stok, buat draf pesanan, simpan
+CS agent untuk kedai kopi fiktif **Tom Kopi**: cek harga dan stok, buat draf pesanan, simpan
 setelah pelanggan setuju, bayar (QRIS atau tunai, dikonfirmasi kasir), pantau status sampai diantar ke meja,
 cetak struk, dan eskalasi ke admin. Ada halaman staf untuk kasir dan barista. Bisa dipakai lewat
 web chat, WhatsApp, atau terminal. Proyek portofolio; seluruh data fiktif.

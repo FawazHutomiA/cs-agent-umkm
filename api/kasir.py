@@ -14,7 +14,7 @@ from db import waktu
 from toko import ALUR_STATUS, MENUNGGU_BAYAR, STATUS_AKTIF
 
 METODE = ("qris", "tunai")
-NAMA_TOKO = "Kopi Kita"
+NAMA_TOKO = "Tom Kopi"
 ALAMAT_TOKO = "Jalan Contoh No. 1"
 # Perubahan status yang boleh dilakukan staf.
 LANJUT = {"dibayar": "diproses", "diterima": "diproses", "diproses": "siap", "siap": "selesai"}
@@ -39,7 +39,7 @@ def _ord(i: int) -> str:
 
 def _isi_qr(kode: str, total: int) -> str:
     """Isi QR pembayaran: kode dan total, dicocokkan kasir saat konfirmasi."""
-    return f"KOPIKITA|{kode}|{total}"
+    return f"TOMKOPI|{kode}|{total}"
 
 
 def _pembayaran_menunggu(conn, pelanggan: str):

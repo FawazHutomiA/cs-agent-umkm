@@ -4,7 +4,6 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import DaftarMenu from "@/components/DaftarMenu";
 import DetailMenu from "@/components/DetailMenu";
 import Gelembung from "@/components/Gelembung";
-import JejakTool from "@/components/JejakTool";
 import { useKonfirmasi } from "@/components/Konfirmasi";
 import Pembayaran from "@/components/Pembayaran";
 import PesananSaya from "@/components/PesananSaya";
@@ -195,7 +194,7 @@ export default function Beranda() {
           <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-xl bg-aksen text-xl text-di-aksen">
             ☕
           </span>
-          <h1 className="truncate text-lg font-semibold">Kopi Kita</h1>
+          <h1 className="truncate text-lg font-semibold">Tom Kopi</h1>
         </div>
         <div className="flex shrink-0 gap-2">
           <button
@@ -308,10 +307,7 @@ export default function Beranda() {
               </div>
             )}
             {pesan.map((p, i) => (
-              <div key={i} className="flex flex-col gap-1">
-                {p.dari === "cs" && <JejakTool jejak={p.jejak} />}
-                <Gelembung pesan={p} />
-              </div>
+              <Gelembung key={i} pesan={p} />
             ))}
             {sibuk && <Gelembung pesan={{ dari: "sistem", teks: "Mengetik…" }} />}
             <div ref={akhir} />

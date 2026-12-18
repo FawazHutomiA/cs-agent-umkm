@@ -2,8 +2,8 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Kopi Kita CS",
-  description: "CS agent Kopi Kita: cek menu, harga, stok, dan pesan lewat chat",
+  title: "Tom Kopi CS",
+  description: "CS agent Tom Kopi: cek menu, harga, stok, dan pesan lewat chat",
 };
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };

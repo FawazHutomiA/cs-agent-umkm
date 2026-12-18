@@ -62,7 +62,7 @@ function Masuk({ onMasuk }: { onMasuk: () => void }) {
 
   return (
     <form onSubmit={kirim} noValidate className="m-auto flex w-full max-w-sm flex-col gap-3 rounded-2xl border border-garis bg-kartu p-6">
-      <h1 className="text-xl font-semibold">Masuk staf Kopi Kita</h1>
+      <h1 className="text-xl font-semibold">Masuk staf Tom Kopi</h1>
       <label className="flex flex-col gap-1 text-sm">
         Password staf
         <input
@@ -152,7 +152,7 @@ export default function HalamanStaf() {
           <span aria-hidden className="grid size-10 place-items-center rounded-xl bg-aksen text-xl text-di-aksen">
             ☕
           </span>
-          <h1 className="text-lg font-semibold">Kopi Kita · Staf</h1>
+          <h1 className="text-lg font-semibold">Tom Kopi · Staf</h1>
         </div>
         <button type="button" onClick={keluar} className="rounded-xl border border-garis px-3 py-2 text-sm hover:bg-kartu">
           Keluar
