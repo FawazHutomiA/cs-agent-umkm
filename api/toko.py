@@ -268,8 +268,9 @@ DEKLARASI_TOOLS = [
     ),
     _tool(
         "eskalasi_ke_admin",
-        "Teruskan ke admin manusia: komplain, refund, minta bicara dengan orang, "
-        "atau pertanyaan yang tidak bisa dijawab dari FAQ dan tool lain.",
+        "Teruskan ke admin manusia: komplain, refund, pembatalan pesanan yang sudah dibayar, "
+        "minta bicara dengan orang, permintaan khusus yang perlu keputusan toko, atau info toko "
+        "yang tidak ada di FAQ dan tool lain. Jangan dipakai untuk pertanyaan umum soal kopi.",
         {"alasan": {"type": "string", "description": "Ringkasan masalah pelanggan"}},
     ),
 ]

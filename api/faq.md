@@ -4,3 +4,4 @@
 - Status pesanan: menunggu pembayaran, dibayar, diproses (sedang dibuat), siap, lalu selesai saat sudah diantar ke meja.
 - Penyajian: pesanan diantar ke meja sesuai nomor meja (meja 1 sampai 12). Belum ada layanan antar ke luar toko.
 - Pembatalan: pesanan yang belum dibayar bisa dibatalkan sendiri lewat tombol Batalkan. Pesanan yang sudah dibayar dan pengembalian uang diputuskan admin.
+- Kustomisasi: belum ada opsi tambah shot, ganti jenis susu, atau atur level gula dan es. Minuman disajikan sesuai resep di menu.
